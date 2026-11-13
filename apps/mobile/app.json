@@ -23,13 +23,7 @@
       "package": "com.tallylake.app",
       "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT"]
     },
-    "plugins": [
-      "expo-router",
-      "expo-secure-store",
-      "expo-sqlite",
-      "expo-local-authentication",
-      "expo-print"
-    ],
+    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store", "expo-local-authentication"],
     "scheme": "tallylake"
   }
 }
