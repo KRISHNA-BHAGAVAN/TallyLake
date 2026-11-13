@@ -152,16 +152,35 @@ pnpm dev:worker
 
 The Hono API will run locally at `http://localhost:8787` (accessible on LAN for physical device).
 
-### Start Mobile App (Physical Android Phone)
+### Mobile App Development Build (Physical Android Phone)
 
-_Note: Development build and testing happens directly on your physical Android phone._
+_Note: Tally Lake uses `expo-dev-client` for reliable Android APK development builds._
+
+#### Step 1: Build the Development APK
+
+Build an installable `.apk` for your Android phone using EAS:
+
+```bash
+# EAS Cloud build (provides direct APK download link)
+pnpm build:mobile
+
+# Or local build (if local Android SDK is present)
+eas build -p android --profile development --local
+```
+
+#### Step 2: Install APK on Phone
+
+Download and install the generated `.apk` file onto your physical phone.
+
+#### Step 3: Start Dev Server & Connect
 
 ```bash
 pnpm dev:mobile
 ```
 
 1. Connect phone to the same Wi-Fi network as your computer.
-2. Scan the terminal QR code using the **Expo Go** app or install the custom development build (`npx expo run:android`).
+2. Open the **Tally Lake** app on your phone.
+3. Scan the terminal QR code or select the local development server.
 
 ---
 

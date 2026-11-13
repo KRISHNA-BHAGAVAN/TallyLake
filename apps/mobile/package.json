@@ -1,0 +1,43 @@
+{
+  "name": "@tally-lake/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start --dev-client",
+    "start:clear": "expo start --dev-client -c",
+    "android": "expo run:android",
+    "build:android": "eas build -p android --profile development",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-native-community/netinfo": "11.4.1",
+    "@tally-lake/config": "workspace:*",
+    "@tally-lake/contracts": "workspace:*",
+    "@tally-lake/core": "workspace:*",
+    "@tanstack/react-query": "^5.66.9",
+    "expo": "~52.0.37",
+    "expo-constants": "~17.0.7",
+    "expo-dev-client": "~5.0.20",
+    "expo-linking": "~7.0.5",
+    "expo-local-authentication": "~15.0.2",
+    "expo-print": "~14.0.3",
+    "expo-router": "~4.0.17",
+    "expo-secure-store": "~14.0.1",
+    "expo-sharing": "~13.0.1",
+    "expo-sqlite": "~15.1.2",
+    "expo-status-bar": "~2.0.1",
+    "i18next": "^24.2.2",
+    "react": "18.3.1",
+    "react-i18next": "^15.4.1",
+    "react-native": "0.76.7",
+    "react-native-qrcode-svg": "^6.3.14",
+    "react-native-safe-area-context": "^5.2.0",
+    "react-native-screens": "~4.4.0",
+    "react-native-svg": "15.8.0"
+  },
+  "devDependencies": {
+    "@types/react": "~18.3.12",
+    "typescript": "^5.7.3"
+  }
+}

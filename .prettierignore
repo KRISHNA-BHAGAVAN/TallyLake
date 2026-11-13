@@ -1,0 +1,9 @@
+node_modules
+dist
+build
+.expo
+.wrangler
+coverage
+packages/database/drizzle
+pnpm-lock.yaml
+.neon
