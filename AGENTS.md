@@ -1,0 +1,3 @@
+- Do not create, start, or maintain Android emulators/Virtual Devices.
+- Full Testing happens on my phone through development build
+-

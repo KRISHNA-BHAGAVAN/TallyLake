@@ -1,0 +1,27 @@
+{
+  "name": "@tally-lake/api-worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tally-lake/config": "workspace:*",
+    "@tally-lake/contracts": "workspace:*",
+    "@tally-lake/core": "workspace:*",
+    "@tally-lake/database": "workspace:*",
+    "hono": "^4.7.2",
+    "jose": "^5.9.6",
+    "pg": "^8.13.3",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250214.0",
+    "@types/pg": "^8.11.11",
+    "typescript": "^5.7.3",
+    "wrangler": "^3.111.0"
+  }
+}

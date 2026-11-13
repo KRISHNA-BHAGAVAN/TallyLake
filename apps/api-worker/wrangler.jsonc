@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tally-lake-api",
+  "account_id": "719bc32cd22a73ad0cf58b7d0a00fa2d",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-02-14",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "ENVIRONMENT": "production",
+    "META_WHATSAPP_API_VERSION": "v21.0",
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "411e297c0de147a0bd027993d8788a73",
+    },
+  ],
+  "observability": {
+    "enabled": true,
+  },
+}

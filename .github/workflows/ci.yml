@@ -1,0 +1,56 @@
+name: CI (Pull Request Validation)
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Lint, Format, Types & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: ESLint Check
+        run: pnpm lint
+
+      - name: Prettier Format Check
+        run: pnpm format:check
+
+      - name: TypeScript Type Check (All Packages)
+        run: pnpm typecheck
+
+      - name: Pure Core Unit Tests
+        run: pnpm test:core
+
+      - name: Backend Worker Validation
+        run: pnpm test:backend
+
+      - name: Mobile App Validation
+        run: pnpm test:mobile
+
+      - name: Database Migration Check
+        run: pnpm db:check
