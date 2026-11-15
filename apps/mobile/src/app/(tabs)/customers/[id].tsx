@@ -9,8 +9,20 @@ import {
   Alert,
   Modal,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import {
+  ArrowLeft,
+  Phone,
+  MessageSquare,
+  Mail,
+  QrCode,
+  FileDown,
+  Layers,
+  Building2,
+  ArrowUpRight,
+  ArrowDownLeft,
+} from 'lucide-react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import QRCode from 'react-native-qrcode-svg';
@@ -67,9 +79,11 @@ export default function CustomerDetailScreen() {
     }
   }, [id]);
 
-  useEffect(() => {
-    loadLedger();
-  }, [loadLedger]);
+  useFocusEffect(
+    useCallback(() => {
+      loadLedger();
+    }, [loadLedger])
+  );
 
   // WhatsApp Reminder handoff
   const handleWhatsAppReminder = async () => {
@@ -218,18 +232,25 @@ export default function CustomerDetailScreen() {
     <View style={styles.container}>
       {/* Top Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backText}>← {t('common.back')}</Text>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
+          <ArrowLeft size={18} color="#0052FF" strokeWidth={2.2} style={{ marginRight: 4 }} />
+          <Text style={styles.backText}>{t('common.back')}</Text>
         </TouchableOpacity>
         <Text style={styles.customerName}>{customer?.name || 'Customer'}</Text>
-        {customer?.phone && <Text style={styles.customerPhone}>📞 {customer.phone}</Text>}
+        {customer?.phone && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+            <Phone size={12} color="#64748B" strokeWidth={2} style={{ marginRight: 4 }} />
+            <Text style={styles.customerPhone}>{customer.phone}</Text>
+          </View>
+        )}
       </View>
 
       {/* Parent/Child status banner */}
       {parentCustomer && (
         <View style={styles.parentBanner}>
+          <Building2 size={13} color="#0052FF" strokeWidth={2} style={{ marginRight: 6 }} />
           <Text style={styles.parentBannerText}>
-            🏢 Branch of: <Text style={{ fontWeight: '700' }}>{parentCustomer.name}</Text>
+            Branch of: <Text style={{ fontWeight: '700' }}>{parentCustomer.name}</Text>
           </Text>
         </View>
       )}
@@ -238,9 +259,11 @@ export default function CustomerDetailScreen() {
       <TouchableOpacity
         onPress={() => router.push(`/customers/${id}/consolidated`)}
         style={styles.consolidatedBanner}
+        activeOpacity={0.7}
       >
+        <Layers size={14} color="#0052FF" strokeWidth={2} style={{ marginRight: 6 }} />
         <Text style={styles.consolidatedBannerText}>
-          📊 View Consolidated Balance & Parent Allocations →
+          View Consolidated Balance & Parent Allocations →
         </Text>
       </TouchableOpacity>
 
@@ -270,24 +293,30 @@ export default function CustomerDetailScreen() {
         <TouchableOpacity
           onPress={() => router.push(`/customers/${id}/convert`)}
           style={styles.convertBtn}
+          activeOpacity={0.7}
         >
-          <Text style={styles.convertText}>⚙️ Hierarchy</Text>
+          <Layers size={13} color="#475569" strokeWidth={2} style={{ marginRight: 4 }} />
+          <Text style={styles.convertText}>Hierarchy</Text>
         </TouchableOpacity>
       </View>
 
       {/* Quick Action Pills: WhatsApp, SMS, UPI QR, Share PDF */}
       <View style={styles.actionsRow}>
-        <TouchableOpacity onPress={handleWhatsAppReminder} style={styles.actionPill}>
-          <Text style={styles.actionPillText}>💬 WhatsApp</Text>
+        <TouchableOpacity onPress={handleWhatsAppReminder} style={styles.actionPill} activeOpacity={0.7}>
+          <MessageSquare size={14} color="#16A34A" strokeWidth={2} style={{ marginRight: 5 }} />
+          <Text style={[styles.actionPillText, { color: '#16A34A' }]}>WhatsApp</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleSmsReminder} style={styles.actionPill}>
-          <Text style={styles.actionPillText}>✉️ SMS</Text>
+        <TouchableOpacity onPress={handleSmsReminder} style={styles.actionPill} activeOpacity={0.7}>
+          <Mail size={14} color="#0052FF" strokeWidth={2} style={{ marginRight: 5 }} />
+          <Text style={[styles.actionPillText, { color: '#0052FF' }]}>SMS</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setQrModalVisible(true)} style={styles.actionPill}>
-          <Text style={styles.actionPillText}>📱 UPI QR</Text>
+        <TouchableOpacity onPress={() => setQrModalVisible(true)} style={styles.actionPill} activeOpacity={0.7}>
+          <QrCode size={14} color="#0F172A" strokeWidth={2} style={{ marginRight: 5 }} />
+          <Text style={styles.actionPillText}>UPI QR</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleSharePdf} style={styles.actionPill}>
-          <Text style={styles.actionPillText}>📄 {t('common.sharePdf')}</Text>
+        <TouchableOpacity onPress={handleSharePdf} style={styles.actionPill} activeOpacity={0.7}>
+          <FileDown size={14} color="#475569" strokeWidth={2} style={{ marginRight: 5 }} />
+          <Text style={styles.actionPillText}>{t('common.sharePdf')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -355,18 +384,23 @@ export default function CustomerDetailScreen() {
 
       {/* Fixed Bottom CTA Buttons: YOU GAVE / YOU GOT */}
       <View style={styles.bottomBar}>
-        <Button
-          title={t('ledger.youGave')}
-          variant="gave"
+        <TouchableOpacity
+          style={[styles.bottomBtn, { backgroundColor: colors.statusDebit }]}
+          activeOpacity={0.8}
           onPress={() => router.push(`/customers/${id}/transaction?type=YOU_GAVE`)}
-          style={styles.ctaButton}
-        />
-        <Button
-          title={t('ledger.youGot')}
-          variant="got"
+        >
+          <ArrowUpRight size={18} color="#FFFFFF" strokeWidth={2.5} style={{ marginRight: 6 }} />
+          <Text style={styles.bottomBtnText}>{t('ledger.youGave')}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.bottomBtn, { backgroundColor: colors.statusCredit }]}
+          activeOpacity={0.8}
           onPress={() => router.push(`/customers/${id}/transaction?type=YOU_GOT`)}
-          style={styles.ctaButton}
-        />
+        >
+          <ArrowDownLeft size={18} color="#FFFFFF" strokeWidth={2.5} style={{ marginRight: 6 }} />
+          <Text style={styles.bottomBtnText}>{t('ledger.youGot')}</Text>
+        </TouchableOpacity>
       </View>
 
       {/* UPI QR Modal */}
@@ -552,13 +586,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     padding: spacing.md,
-    backgroundColor: colors.bgPrimary,
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
+    borderTopColor: '#F1F5F9',
+    gap: 12,
   },
-  ctaButton: {
+  bottomBtn: {
     flex: 1,
-    marginHorizontal: 4,
+    height: 48,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.3,
   },
   emptyCard: {
     alignItems: 'center',

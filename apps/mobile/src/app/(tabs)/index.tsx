@@ -1,19 +1,28 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import {
+  UserPlus,
+  FilePlus2,
+  ArrowDownLeft,
+  ArrowUpRight,
+  AlertCircle,
+  Package,
+  BookOpen,
+  Receipt,
+} from 'lucide-react-native';
 import { useAuth } from '../../auth/auth-context';
 import { getLocalDashboardMetrics } from '../../db/local-queries';
 import { SyncBadge } from '../../components/SyncBadge';
 import { Card } from '../../components/Card';
-import { Button } from '../../components/Button';
 import { colors, radii, spacing, typography } from '../../theme/tokens';
 import { formatINR } from '@tally-lake/core';
 
 export default function DashboardScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { business, isAuthenticated } = useAuth();
+  const { business } = useAuth();
 
   const businessId = business?.id || '00000000-0000-0000-0000-000000000001';
 
@@ -36,9 +45,11 @@ export default function DashboardScreen() {
     }
   }, [businessId]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -50,10 +61,11 @@ export default function DashboardScreen() {
     <View style={styles.container}>
       {/* Top Header */}
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerLeft}>
           <Text style={styles.businessName}>{business?.name || t('common.appName')}</Text>
           <View style={styles.bookPill}>
-            <Text style={styles.bookText}>Book: Primary Khata</Text>
+            <BookOpen size={11} color={colors.brandPrimary} strokeWidth={2.2} style={styles.bookIcon} />
+            <Text style={styles.bookText}>Primary Khata</Text>
           </View>
         </View>
         <SyncBadge />
@@ -62,32 +74,33 @@ export default function DashboardScreen() {
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        showsVerticalScrollIndicator={false}
       >
         {/* Main Receivables & Payables Grid */}
         <View style={styles.summaryRow}>
-          <Card
-            style={[
-              styles.summaryCard,
-              { borderLeftColor: colors.statusCredit, borderLeftWidth: 4 },
-            ]}
-          >
-            <Text style={styles.cardLabel}>{t('dashboard.totalReceivable')}</Text>
+          <View style={[styles.summaryCard, styles.receivableCard]}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.iconBadge, { backgroundColor: colors.statusCreditSoft }]}>
+                <ArrowDownLeft size={16} color={colors.statusCredit} strokeWidth={2.5} />
+              </View>
+              <Text style={styles.cardLabel}>{t('dashboard.totalReceivable')}</Text>
+            </View>
             <Text style={[styles.cardAmount, { color: colors.statusCredit }]}>
               {formatINR(metrics.totalReceivableMinor)}
             </Text>
-          </Card>
+          </View>
 
-          <Card
-            style={[
-              styles.summaryCard,
-              { borderLeftColor: colors.statusDebit, borderLeftWidth: 4 },
-            ]}
-          >
-            <Text style={styles.cardLabel}>{t('dashboard.totalPayable')}</Text>
+          <View style={[styles.summaryCard, styles.payableCard]}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.iconBadge, { backgroundColor: colors.statusDebitSoft }]}>
+                <ArrowUpRight size={16} color={colors.statusDebit} strokeWidth={2.5} />
+              </View>
+              <Text style={styles.cardLabel}>{t('dashboard.totalPayable')}</Text>
+            </View>
             <Text style={[styles.cardAmount, { color: colors.statusDebit }]}>
               {formatINR(metrics.totalPayableMinor)}
             </Text>
-          </Card>
+          </View>
         </View>
 
         {/* Warning / Alerts Badges */}
@@ -95,15 +108,17 @@ export default function DashboardScreen() {
           <View style={styles.alertRow}>
             {metrics.overdueCustomersCount > 0 && (
               <View style={[styles.alertBadge, { backgroundColor: colors.statusDebitSoft }]}>
+                <AlertCircle size={14} color={colors.statusDebit} strokeWidth={2} style={styles.alertIcon} />
                 <Text style={[styles.alertText, { color: colors.statusDebit }]}>
-                  ⚠️ {metrics.overdueCustomersCount} {t('dashboard.overdueCustomers')}
+                  {metrics.overdueCustomersCount} {t('dashboard.overdueCustomers')}
                 </Text>
               </View>
             )}
             {metrics.lowStockCount > 0 && (
               <View style={[styles.alertBadge, { backgroundColor: colors.statusWarningSoft }]}>
+                <Package size={14} color={colors.statusWarning} strokeWidth={2} style={styles.alertIcon} />
                 <Text style={[styles.alertText, { color: colors.statusWarning }]}>
-                  📦 {metrics.lowStockCount} {t('dashboard.lowStockAlert')}
+                  {metrics.lowStockCount} {t('dashboard.lowStockAlert')}
                 </Text>
               </View>
             )}
@@ -112,18 +127,23 @@ export default function DashboardScreen() {
 
         {/* Quick Action Buttons */}
         <View style={styles.quickActions}>
-          <Button
-            title={t('dashboard.addCustomer')}
-            variant="brand"
+          <TouchableOpacity
+            style={[styles.actionBtn, styles.actionBtnPrimary]}
+            activeOpacity={0.8}
             onPress={() => router.push('/customers/create')}
-            style={styles.actionBtn}
-          />
-          <Button
-            title={t('dashboard.createBill')}
-            variant="outline"
+          >
+            <UserPlus size={18} color="#FFFFFF" strokeWidth={2.2} style={styles.btnIcon} />
+            <Text style={styles.actionBtnTextPrimary}>{t('dashboard.addCustomer')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.actionBtn, styles.actionBtnSecondary]}
+            activeOpacity={0.8}
             onPress={() => router.push('/invoices/create')}
-            style={styles.actionBtn}
-          />
+          >
+            <FilePlus2 size={18} color={colors.textPrimary} strokeWidth={2.2} style={styles.btnIcon} />
+            <Text style={styles.actionBtnTextSecondary}>{t('dashboard.createBill')}</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Recent Transactions Feed */}
@@ -132,14 +152,17 @@ export default function DashboardScreen() {
         </View>
 
         {metrics.recentTransactions.length === 0 ? (
-          <Card style={styles.emptyCard}>
+          <View style={styles.emptyCard}>
+            <Receipt size={36} color={colors.textMuted} strokeWidth={1.5} style={styles.emptyIcon} />
             <Text style={styles.emptyText}>{t('dashboard.noTransactions')}</Text>
-          </Card>
+          </View>
         ) : (
           metrics.recentTransactions.map((tx: any) => {
             const isGave = tx.entry_type === 'YOU_GAVE';
             const amountColor = isGave ? colors.statusDebit : colors.statusCredit;
             const sign = isGave ? '+' : '-';
+            const Icon = isGave ? ArrowUpRight : ArrowDownLeft;
+            const badgeBg = isGave ? colors.statusDebitSoft : colors.statusCreditSoft;
 
             return (
               <TouchableOpacity
@@ -147,9 +170,12 @@ export default function DashboardScreen() {
                 activeOpacity={0.7}
                 onPress={() => router.push(`/customers/${tx.customer_id}`)}
               >
-                <Card style={styles.txCard}>
+                <View style={styles.txCard}>
+                  <View style={[styles.txBadge, { backgroundColor: badgeBg }]}>
+                    <Icon size={16} color={amountColor} strokeWidth={2.5} />
+                  </View>
                   <View style={styles.txLeft}>
-                    <Text style={styles.txCustomerName}>{tx.customer_name}</Text>
+                    <Text style={styles.txCustomerName} numberOfLines={1}>{tx.customer_name}</Text>
                     <Text style={styles.txDate}>
                       {new Date(tx.occurred_at).toLocaleDateString()} •{' '}
                       {tx.description || tx.entry_type}
@@ -160,7 +186,7 @@ export default function DashboardScreen() {
                       {sign} {formatINR(tx.amount_minor)}
                     </Text>
                   </View>
-                </Card>
+                </View>
               </TouchableOpacity>
             );
           })
@@ -173,123 +199,211 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bgPrimary,
+    backgroundColor: '#F8FAFC',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.md,
-    backgroundColor: colors.bgPrimary,
+    paddingHorizontal: 20,
+    paddingTop: 48,
+    paddingBottom: 14,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
+    borderBottomColor: '#F1F5F9',
+  },
+  headerLeft: {
+    gap: 4,
   },
   businessName: {
-    ...typography.headingMedium,
-    color: colors.textPrimary,
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: -0.3,
   },
   bookPill: {
-    backgroundColor: colors.brandSoft,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
     alignSelf: 'flex-start',
-    marginTop: 2,
+  },
+  bookIcon: {
+    marginRight: 4,
   },
   bookText: {
-    ...typography.caption,
-    color: colors.brandPrimary,
+    fontSize: 11,
     fontWeight: '600',
+    color: '#0052FF',
   },
   scroll: {
-    padding: spacing.lg,
+    padding: 16,
+    paddingBottom: 32,
   },
   summaryRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
+    gap: 12,
+    marginBottom: 16,
   },
   summaryCard: {
     flex: 1,
-    marginHorizontal: 4,
-    padding: spacing.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: '#FFFFFF',
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  receivableCard: {
+    borderLeftWidth: 3,
+    borderLeftColor: '#16A34A',
+  },
+  payableCard: {
+    borderLeftWidth: 3,
+    borderLeftColor: '#DC2626',
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+    gap: 8,
+  },
+  iconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardLabel: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#64748B',
   },
   cardAmount: {
-    ...typography.amountMedium,
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
   alertRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginBottom: spacing.md,
+    gap: 8,
+    marginBottom: 16,
   },
   alertBadge: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.md,
-    marginRight: spacing.sm,
-    marginBottom: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  alertIcon: {
+    marginRight: 6,
   },
   alertText: {
-    ...typography.caption,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
   },
   quickActions: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: spacing.xl,
+    gap: 12,
+    marginBottom: 24,
   },
   actionBtn: {
     flex: 1,
-    marginHorizontal: 4,
+    height: 48,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  actionBtnPrimary: {
+    backgroundColor: '#0052FF',
+  },
+  actionBtnSecondary: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  btnIcon: {
+    marginRight: 8,
+  },
+  actionBtnTextPrimary: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  actionBtnTextSecondary: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
   },
   sectionHeader: {
-    marginBottom: spacing.sm,
+    marginBottom: 12,
   },
   sectionTitle: {
-    ...typography.headingSmall,
-    color: colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
   },
   emptyCard: {
+    backgroundColor: '#FFFFFF',
+    padding: 32,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     alignItems: 'center',
-    padding: spacing.xl,
+    justifyContent: 'center',
+  },
+  emptyIcon: {
+    marginBottom: 8,
   },
   emptyText: {
-    ...typography.bodyMedium,
-    color: colors.textSecondary,
+    fontSize: 14,
+    color: '#94A3B8',
+    fontWeight: '500',
   },
   txCard: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.sm,
-    padding: spacing.md,
+    backgroundColor: '#FFFFFF',
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    marginBottom: 8,
+  },
+  txBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
   },
   txLeft: {
     flex: 1,
+    marginRight: 12,
   },
   txCustomerName: {
-    ...typography.bodyMedium,
-    fontWeight: '700',
-    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginBottom: 2,
   },
   txDate: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
+    fontSize: 12,
+    color: '#64748B',
   },
   txRight: {
     alignItems: 'flex-end',
   },
   txAmount: {
-    ...typography.bodyLarge,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.3,
   },
 });

@@ -9,32 +9,38 @@
 export const colors = {
   // Dominant (60%)
   bgPrimary: '#FFFFFF',
+  bgCanvas: '#F8FAFC',
 
   // Secondary (30%)
-  bgSecondary: '#F3F4F6',
-  borderSubtle: '#E5E7EB',
+  bgSecondary: '#F1F5F9',
+  bgCard: '#FFFFFF',
+  borderSubtle: '#E2E8F0',
+  borderLight: '#F1F5F9',
 
   // Brand Accent & Tint
   brandPrimary: '#0052FF',
-  brandSoft: '#EEF3FF',
+  brandSoft: '#EFF6FF',
+  brandDark: '#0040C8',
 
-  // Text Colors
-  textPrimary: '#0A0B0D',
-  textSecondary: '#5B616E',
-  textMuted: '#9CA3AF',
+  // Text Colors (Premium Slate Palette)
+  textPrimary: '#0F172A',
+  textSecondary: '#475569',
+  textMuted: '#94A3B8',
   textInverse: '#FFFFFF',
 
   // Credit / You Got (Green)
-  statusCredit: '#008A4B',
-  statusCreditSoft: '#E6F4EA',
+  statusCredit: '#16A34A',
+  statusCreditSoft: '#ECFDF5',
+  statusCreditDark: '#15803D',
 
   // Debit / You Gave (Red)
-  statusDebit: '#D92D20',
-  statusDebitSoft: '#FEE4E2',
+  statusDebit: '#DC2626',
+  statusDebitSoft: '#FEF2F2',
+  statusDebitDark: '#B91C1C',
 
-  // Warning / Sync / Pending (Amber)
+  // Warning / Pending (Amber)
   statusWarning: '#D97706',
-  statusWarningSoft: '#FEF3C7',
+  statusWarningSoft: '#FFFBEB',
 } as const;
 
 export const spacing = {

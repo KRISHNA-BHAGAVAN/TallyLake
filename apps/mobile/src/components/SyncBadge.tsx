@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { Check, CloudOff, Clock } from 'lucide-react-native';
 import { colors, radii, spacing, typography } from '../theme/tokens';
 import { subscribeSyncStatus, SyncStatus } from '../sync/sync-engine';
 
@@ -21,6 +22,7 @@ export function SyncBadge() {
   let bgColor: string = colors.statusCreditSoft;
   let textColor: string = colors.statusCredit;
   let showSpinner = false;
+  let IconComponent = Check;
 
   switch (status.state) {
     case 'SYNCING':
@@ -33,23 +35,30 @@ export function SyncBadge() {
       badgeText = `${t('common.pendingSync')} (${status.pendingCount})`;
       bgColor = colors.statusWarningSoft;
       textColor = colors.statusWarning;
+      IconComponent = Clock;
       break;
     case 'OFFLINE':
       badgeText = t('common.offline');
       bgColor = colors.statusWarningSoft;
       textColor = colors.statusWarning;
+      IconComponent = CloudOff;
       break;
     case 'ONLINE_SYNCED':
     default:
       badgeText = t('common.synced');
       bgColor = colors.statusCreditSoft;
       textColor = colors.statusCredit;
+      IconComponent = Check;
       break;
   }
 
   return (
     <View style={[styles.badge, { backgroundColor: bgColor }]}>
-      {showSpinner && <ActivityIndicator size="small" color={textColor} style={styles.spinner} />}
+      {showSpinner ? (
+        <ActivityIndicator size="small" color={textColor} style={styles.spinner} />
+      ) : (
+        <IconComponent size={12} color={textColor} strokeWidth={2.5} style={styles.icon} />
+      )}
       <Text style={[styles.text, { color: textColor }]}>{badgeText}</Text>
     </View>
   );
@@ -59,15 +68,19 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: radii.full,
   },
   spinner: {
-    marginRight: spacing.xs,
+    marginRight: 4,
+  },
+  icon: {
+    marginRight: 4,
   },
   text: {
-    ...typography.caption,
+    fontSize: 11,
     fontWeight: '600',
+    letterSpacing: 0.2,
   },
 });

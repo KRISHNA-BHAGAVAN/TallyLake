@@ -1,25 +1,8 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { View, Text, StyleSheet } from 'react-native';
+import { LayoutDashboard, Users, Receipt, Menu } from 'lucide-react-native';
 import { colors, typography } from '../../theme/tokens';
-
-function SimpleTabIcon({ label, focused }: { label: string; focused: boolean }) {
-  const iconColor = focused ? colors.brandPrimary : colors.textSecondary;
-  return (
-    <View style={styles.iconContainer}>
-      <Text style={[styles.iconText, { color: iconColor }]}>
-        {label === 'Dashboard'
-          ? '📊'
-          : label === 'Customers'
-            ? '👥'
-            : label === 'Invoices'
-              ? '🧾'
-              : '⚙️'}
-      </Text>
-    </View>
-  );
-}
 
 export default function TabsLayout() {
   const { t } = useTranslation();
@@ -31,56 +14,73 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.brandPrimary,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
-          backgroundColor: colors.bgPrimary,
-          borderTopColor: colors.borderSubtle,
-          height: 60,
+          backgroundColor: '#FFFFFF',
+          borderTopColor: '#F1F5F9',
+          borderTopWidth: 1,
+          height: 64,
           paddingBottom: 8,
-          paddingTop: 6,
+          paddingTop: 8,
+          elevation: 8,
+          shadowColor: '#000000',
+          shadowOffset: { width: 0, height: -2 },
+          shadowOpacity: 0.04,
+          shadowRadius: 8,
         },
         tabBarLabelStyle: {
-          ...typography.caption,
+          fontSize: 11,
           fontWeight: '600',
+          marginTop: 2,
         },
       }}
     >
+      {/* 4 Main Visible Tabs */}
       <Tabs.Screen
         name="index"
         options={{
           title: t('dashboard.title'),
-          tabBarIcon: ({ focused }) => <SimpleTabIcon label="Dashboard" focused={focused} />,
+          tabBarIcon: ({ color, size }) => (
+            <LayoutDashboard size={22} color={color} strokeWidth={2} />
+          ),
         }}
       />
       <Tabs.Screen
-        name="customers"
+        name="customers/index"
         options={{
           title: t('customers.title'),
-          tabBarIcon: ({ focused }) => <SimpleTabIcon label="Customers" focused={focused} />,
+          tabBarIcon: ({ color, size }) => (
+            <Users size={22} color={color} strokeWidth={2} />
+          ),
         }}
       />
       <Tabs.Screen
-        name="invoices"
+        name="invoices/index"
         options={{
           title: t('invoices.title'),
-          tabBarIcon: ({ focused }) => <SimpleTabIcon label="Invoices" focused={focused} />,
+          tabBarIcon: ({ color, size }) => (
+            <Receipt size={22} color={color} strokeWidth={2} />
+          ),
         }}
       />
       <Tabs.Screen
-        name="more"
+        name="more/index"
         options={{
           title: t('more.title'),
-          tabBarIcon: ({ focused }) => <SimpleTabIcon label="More" focused={focused} />,
+          tabBarIcon: ({ color, size }) => (
+            <Menu size={22} color={color} strokeWidth={2} />
+          ),
         }}
       />
+
+      {/* Hidden Child Routes (href: null prevents appearing in bottom nav) */}
+      <Tabs.Screen name="customers/create" options={{ href: null }} />
+      <Tabs.Screen name="customers/[id]" options={{ href: null }} />
+      <Tabs.Screen name="customers/[id]/transaction" options={{ href: null }} />
+      <Tabs.Screen name="customers/[id]/consolidated" options={{ href: null }} />
+      <Tabs.Screen name="customers/[id]/convert" options={{ href: null }} />
+      <Tabs.Screen name="invoices/create" options={{ href: null }} />
+      <Tabs.Screen name="invoices/[id]" options={{ href: null }} />
+      <Tabs.Screen name="more/inventory" options={{ href: null }} />
+      <Tabs.Screen name="more/faq" options={{ href: null }} />
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  iconContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconText: {
-    fontSize: 20,
-  },
-});

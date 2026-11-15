@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,12 +8,20 @@ import {
   TouchableOpacity,
   RefreshControl,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import {
+  UserPlus,
+  Search,
+  Phone,
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  Layers,
+  Users,
+} from 'lucide-react-native';
 import { useAuth } from '../../../auth/auth-context';
 import { getLocalCustomers } from '../../../db/local-queries';
-import { Card } from '../../../components/Card';
-import { Button } from '../../../components/Button';
 import { colors, radii, spacing, typography } from '../../../theme/tokens';
 import { formatINR } from '@tally-lake/core';
 
@@ -37,9 +45,11 @@ export default function CustomersScreen() {
     }
   }, [businessId]);
 
-  useEffect(() => {
-    loadCustomers();
-  }, [loadCustomers]);
+  useFocusEffect(
+    useCallback(() => {
+      loadCustomers();
+    }, [loadCustomers])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -54,13 +64,11 @@ export default function CustomersScreen() {
     }));
   };
 
-  // Filter by search query
   const filtered = customers.filter(
     (c) =>
       c.name.toLowerCase().includes(search.toLowerCase()) || (c.phone && c.phone.includes(search))
   );
 
-  // Separate parents, sub-customers, and independents
   const subCustomerMap = new Map<string, any[]>();
   const topLevelCustomers: any[] = [];
 
@@ -74,28 +82,43 @@ export default function CustomersScreen() {
     }
   }
 
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map((w) => w[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join('')
+      .toUpperCase();
+  };
+
   return (
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.title}>{t('customers.title')}</Text>
-        <Button
-          title={t('customers.addCustomer')}
-          variant="brand"
-          onPress={() => router.push('/customers/create')}
+        <TouchableOpacity
           style={styles.addBtn}
-        />
+          activeOpacity={0.8}
+          onPress={() => router.push('/customers/create')}
+        >
+          <UserPlus size={16} color="#FFFFFF" strokeWidth={2.2} style={styles.addIcon} />
+          <Text style={styles.addBtnText}>{t('customers.addCustomer')}</Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Search Input */}
-      <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder={t('customers.searchPlaceholder')}
-          placeholderTextColor={colors.textSecondary}
-          value={search}
-          onChangeText={setSearch}
-        />
+      {/* Modern Search Bar with Icon */}
+      <View style={styles.searchWrapper}>
+        <View style={styles.searchContainer}>
+          <Search size={18} color="#94A3B8" strokeWidth={2} style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder={t('customers.searchPlaceholder')}
+            placeholderTextColor="#94A3B8"
+            value={search}
+            onChangeText={setSearch}
+          />
+        </View>
       </View>
 
       <FlatList
@@ -103,16 +126,27 @@ export default function CustomersScreen() {
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Users size={40} color="#94A3B8" strokeWidth={1.5} style={styles.emptyIcon} />
+            <Text style={styles.emptyTitle}>No Customers Found</Text>
+            <Text style={styles.emptySub}>Add your first customer or party to start managing ledger entries.</Text>
+          </View>
+        }
         renderItem={({ item }) => {
           const subCustomers = subCustomerMap.get(item.id) || [];
           const isParent = subCustomers.length > 0;
           const isExpanded = !!expandedParents[item.id];
 
-          // Compute gross due if parent
           let grossDueMinor = item.balance.netBalanceMinor > 0 ? item.balance.netBalanceMinor : 0;
           subCustomers.forEach((sc) => {
             if (sc.balance.netBalanceMinor > 0) grossDueMinor += sc.balance.netBalanceMinor;
           });
+
+          const isDue = item.balance.netBalanceMinor > 0;
+          const isAdvance = item.balance.netBalanceMinor < 0;
+          const amountColor = isDue ? colors.statusDebit : isAdvance ? colors.statusCredit : '#64748B';
 
           return (
             <View style={styles.groupContainer}>
@@ -120,117 +154,117 @@ export default function CustomersScreen() {
                 activeOpacity={0.7}
                 onPress={() => router.push(`/customers/${item.id}`)}
               >
-                <Card style={[styles.customerCard, isParent && styles.parentCard]}>
-                  <View style={styles.cardHeader}>
-                    <View style={styles.customerInfo}>
-                      <View style={styles.nameRow}>
-                        <Text style={styles.customerName}>{item.name}</Text>
-                        {isParent && (
-                          <View style={styles.parentBadge}>
-                            <Text style={styles.parentBadgeText}>
-                              🏢 {subCustomers.length} Branches
-                            </Text>
-                          </View>
-                        )}
-                      </View>
-                      {item.phone && <Text style={styles.customerPhone}>📞 {item.phone}</Text>}
-                    </View>
+                <View style={[styles.customerCard, isParent && styles.parentCard]}>
+                  {/* Left Avatar with Initials */}
+                  <View style={[styles.avatar, isParent && styles.parentAvatar]}>
+                    <Text style={styles.avatarText}>{getInitials(item.name)}</Text>
+                  </View>
 
-                    <View style={styles.balanceInfo}>
-                      <Text
-                        style={[
-                          styles.balanceAmount,
-                          {
-                            color:
-                              item.balance.netBalanceMinor > 0
-                                ? colors.statusDebit
-                                : item.balance.netBalanceMinor < 0
-                                  ? colors.statusCredit
-                                  : colors.textSecondary,
-                          },
-                        ]}
-                      >
-                        {formatINR(Math.abs(item.balance.netBalanceMinor))}
-                      </Text>
-                      <Text style={styles.balanceLabel}>
-                        {item.balance.netBalanceMinor > 0
+                  <View style={styles.customerInfo}>
+                    <View style={styles.nameRow}>
+                      <Text style={styles.customerName} numberOfLines={1}>{item.name}</Text>
+                      {isParent && (
+                        <View style={styles.parentBadge}>
+                          <Building2 size={11} color="#0052FF" strokeWidth={2} style={styles.badgeIcon} />
+                          <Text style={styles.parentBadgeText}>
+                            {subCustomers.length} Branches
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    {item.phone && (
+                      <View style={styles.phoneRow}>
+                        <Phone size={12} color="#64748B" strokeWidth={2} style={styles.phoneIcon} />
+                        <Text style={styles.customerPhone}>{item.phone}</Text>
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={styles.balanceInfo}>
+                    <Text style={[styles.balanceAmount, { color: amountColor }]}>
+                      {formatINR(Math.abs(item.balance.netBalanceMinor))}
+                    </Text>
+                    <View style={[styles.statusPill, {
+                      backgroundColor: isDue ? colors.statusDebitSoft : isAdvance ? colors.statusCreditSoft : '#F1F5F9'
+                    }]}>
+                      <Text style={[styles.balanceLabel, { color: amountColor }]}>
+                        {isDue
                           ? t('customers.netDue')
-                          : item.balance.netBalanceMinor < 0
+                          : isAdvance
                             ? t('customers.advance')
                             : t('customers.settled')}
                       </Text>
                     </View>
                   </View>
-
-                  {/* Parent Actions & Sub-customer count */}
-                  {isParent && (
-                    <View style={styles.parentFooter}>
-                      <TouchableOpacity
-                        onPress={() => router.push(`/customers/${item.id}/consolidated`)}
-                        style={styles.consolidatedLink}
-                      >
-                        <Text style={styles.consolidatedText}>
-                          📊 Consolidated: {formatINR(grossDueMinor)} →
-                        </Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        onPress={() => toggleExpand(item.id)}
-                        style={styles.expandToggle}
-                      >
-                        <Text style={styles.expandText}>
-                          {isExpanded ? 'Hide Branches ▲' : 'Show Branches ▼'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </Card>
+                </View>
               </TouchableOpacity>
+
+              {/* Parent Actions & Sub-customer count */}
+              {isParent && (
+                <View style={styles.parentFooter}>
+                  <TouchableOpacity
+                    onPress={() => router.push(`/customers/${item.id}/consolidated`)}
+                    style={styles.consolidatedLink}
+                  >
+                    <Layers size={13} color="#0052FF" strokeWidth={2} style={styles.footerIcon} />
+                    <Text style={styles.consolidatedText}>
+                      Consolidated: {formatINR(grossDueMinor)}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => toggleExpand(item.id)}
+                    style={styles.expandToggle}
+                  >
+                    <Text style={styles.expandText}>
+                      {isExpanded ? 'Hide' : 'Show'}
+                    </Text>
+                    {isExpanded ? (
+                      <ChevronUp size={14} color="#0052FF" strokeWidth={2} />
+                    ) : (
+                      <ChevronDown size={14} color="#0052FF" strokeWidth={2} />
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
 
               {/* Nested Sub-Customers */}
               {isParent && isExpanded && (
                 <View style={styles.subCustomerContainer}>
-                  {subCustomers.map((sc) => (
-                    <TouchableOpacity
-                      key={sc.id}
-                      activeOpacity={0.7}
-                      onPress={() => router.push(`/customers/${sc.id}`)}
-                      style={styles.subCustomerRow}
-                    >
-                      <View style={styles.treeConnector} />
-                      <View style={styles.subCustomerContent}>
-                        <View>
-                          <Text style={styles.subCustomerName}>{sc.name}</Text>
-                          {sc.phone && <Text style={styles.subCustomerPhone}>{sc.phone}</Text>}
+                  {subCustomers.map((sc) => {
+                    const scDue = sc.balance.netBalanceMinor > 0;
+                    const scColor = scDue ? colors.statusDebit : sc.balance.netBalanceMinor < 0 ? colors.statusCredit : '#64748B';
+
+                    return (
+                      <TouchableOpacity
+                        key={sc.id}
+                        activeOpacity={0.7}
+                        onPress={() => router.push(`/customers/${sc.id}`)}
+                        style={styles.subCustomerRow}
+                      >
+                        <View style={styles.subBranchLine} />
+                        <View style={styles.subCustomerInfo}>
+                          <Text style={styles.subCustomerName} numberOfLines={1}>{sc.name}</Text>
+                          {sc.phone && (
+                            <View style={styles.phoneRow}>
+                              <Phone size={11} color="#94A3B8" strokeWidth={2} style={styles.phoneIcon} />
+                              <Text style={styles.subCustomerPhone}>{sc.phone}</Text>
+                            </View>
+                          )}
                         </View>
-                        <Text
-                          style={[
-                            styles.subCustomerAmount,
-                            {
-                              color:
-                                sc.balance.netBalanceMinor > 0
-                                  ? colors.statusDebit
-                                  : sc.balance.netBalanceMinor < 0
-                                    ? colors.statusCredit
-                                    : colors.textSecondary,
-                            },
-                          ]}
-                        >
-                          {formatINR(Math.abs(sc.balance.netBalanceMinor))}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
+                        <View style={styles.subBalanceInfo}>
+                          <Text style={[styles.subBalanceAmount, { color: scColor }]}>
+                            {formatINR(Math.abs(sc.balance.netBalanceMinor))}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               )}
             </View>
           );
         }}
-        ListEmptyComponent={
-          <Card style={styles.emptyCard}>
-            <Text style={styles.emptyText}>No customers found.</Text>
-          </Card>
-        }
       />
     </View>
   );
@@ -239,167 +273,259 @@ export default function CustomersScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bgPrimary,
+    backgroundColor: '#F8FAFC',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: 20,
+    paddingTop: 48,
+    paddingBottom: 14,
+    backgroundColor: '#FFFFFF',
   },
   title: {
-    ...typography.headingMedium,
-    color: colors.textPrimary,
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: -0.3,
   },
   addBtn: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0052FF',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  addIcon: {
+    marginRight: 6,
+  },
+  addBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  searchWrapper: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
   searchContainer: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 42,
+  },
+  searchIcon: {
+    marginRight: 8,
   },
   searchInput: {
-    backgroundColor: colors.bgSecondary,
-    borderColor: colors.borderSubtle,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    color: colors.textPrimary,
+    flex: 1,
     fontSize: 14,
+    color: '#0F172A',
   },
   list: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
+    padding: 16,
+    paddingBottom: 32,
   },
   groupContainer: {
-    marginBottom: spacing.sm,
+    marginBottom: 10,
   },
   customerCard: {
-    marginBottom: 0,
-    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   parentCard: {
-    backgroundColor: colors.bgSecondary,
+    borderBottomLeftRadius: 4,
+    borderBottomRightRadius: 4,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#EFF6FF',
     alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  parentAvatar: {
+    backgroundColor: '#EEF2FF',
+  },
+  avatarText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0052FF',
   },
   customerInfo: {
     flex: 1,
+    marginRight: 12,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+    marginBottom: 3,
   },
   customerName: {
-    ...typography.bodyLarge,
-    fontWeight: '700',
-    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0F172A',
   },
   parentBadge: {
-    backgroundColor: colors.brandSoft,
-    paddingHorizontal: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: radii.sm,
-    marginLeft: spacing.xs,
+    borderRadius: 4,
+  },
+  badgeIcon: {
+    marginRight: 3,
   },
   parentBadgeText: {
-    ...typography.caption,
-    color: colors.brandPrimary,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#0052FF',
+  },
+  phoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  phoneIcon: {
+    marginRight: 4,
   },
   customerPhone: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
+    fontSize: 12,
+    color: '#64748B',
   },
   balanceInfo: {
     alignItems: 'flex-end',
   },
   balanceAmount: {
-    ...typography.amountMedium,
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    marginBottom: 4,
+  },
+  statusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   balanceLabel: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
+    fontSize: 10,
+    fontWeight: '600',
   },
   parentFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 12,
+    borderWidth: 1,
+    borderTopWidth: 0,
+    borderColor: '#E2E8F0',
   },
   consolidatedLink: {
-    paddingVertical: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  footerIcon: {
+    marginRight: 5,
   },
   consolidatedText: {
-    ...typography.bodySmall,
-    color: colors.brandPrimary,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0052FF',
   },
   expandToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
     paddingVertical: 2,
   },
   expandText: {
-    ...typography.caption,
-    color: colors.textSecondary,
+    fontSize: 12,
     fontWeight: '600',
+    color: '#0052FF',
   },
   subCustomerContainer: {
-    marginLeft: spacing.lg,
+    backgroundColor: '#F8FAFC',
     borderLeftWidth: 2,
-    borderLeftColor: colors.borderSubtle,
-    paddingLeft: spacing.md,
-    marginTop: spacing.xs,
+    borderLeftColor: '#0052FF',
+    marginLeft: 18,
+    paddingLeft: 12,
+    marginTop: 4,
+    marginBottom: 4,
   },
   subCustomerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
+    backgroundColor: '#FFFFFF',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 6,
   },
-  treeConnector: {
-    width: 12,
-    height: 1,
-    backgroundColor: colors.borderSubtle,
-    marginRight: spacing.xs,
+  subBranchLine: {
+    width: 3,
+    height: 16,
+    backgroundColor: '#CBD5E1',
+    borderRadius: 2,
+    marginRight: 8,
   },
-  subCustomerContent: {
+  subCustomerInfo: {
     flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
   },
   subCustomerName: {
-    ...typography.bodyMedium,
+    fontSize: 13,
     fontWeight: '600',
-    color: colors.textPrimary,
+    color: '#0F172A',
   },
   subCustomerPhone: {
-    ...typography.caption,
-    color: colors.textSecondary,
+    fontSize: 11,
+    color: '#94A3B8',
   },
-  subCustomerAmount: {
-    ...typography.bodyMedium,
+  subBalanceInfo: {
+    alignItems: 'flex-end',
+  },
+  subBalanceAmount: {
+    fontSize: 14,
     fontWeight: '700',
   },
-  emptyCard: {
+  emptyContainer: {
     alignItems: 'center',
-    padding: spacing.xl,
+    justifyContent: 'center',
+    padding: 48,
   },
-  emptyText: {
-    ...typography.bodyMedium,
-    color: colors.textSecondary,
+  emptyIcon: {
+    marginBottom: 12,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 6,
+  },
+  emptySub: {
+    fontSize: 13,
+    color: '#94A3B8',
+    textAlign: 'center',
+    lineHeight: 18,
   },
 });
