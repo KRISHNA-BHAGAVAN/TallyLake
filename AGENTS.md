@@ -5,4 +5,3 @@
 - Do not commit or push the changes until I say so.
 - Write Unit tests and integration tests for every function/method, services etc whichever are applicable.
 - Delete the fix/feat branch locally if it is merged into main and deployed before creating new branch.
-
