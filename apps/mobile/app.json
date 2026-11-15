@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "Tally Lake",
-    "slug": "tally-lake",
+    "slug": "tallylake",
+    "owner": "tallylakes-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -23,13 +24,12 @@
       "package": "com.tallylake.app",
       "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT"]
     },
-    "plugins": [
-      "expo-router",
-      "expo-secure-store",
-      "expo-sqlite",
-      "expo-local-authentication",
-      "expo-print"
-    ],
-    "scheme": "tallylake"
+    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store", "expo-local-authentication"],
+    "scheme": "tallylake",
+    "extra": {
+      "eas": {
+        "projectId": "1572f799-a58e-42f8-815a-56d56a369302"
+      }
+    }
   }
 }

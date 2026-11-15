@@ -22,6 +22,7 @@
     "db:migrate": "pnpm --filter @tally-lake/database db:migrate"
   },
   "devDependencies": {
+    "eas-cli": "^27.9.0",
     "eslint": "^10.14.0",
     "prettier": "^3.10.1",
     "typescript": "^5.7.3",
