@@ -8,6 +8,7 @@
     "deploy:worker": "pnpm --filter @tally-lake/api-worker deploy",
     "dev:mobile": "pnpm --filter @tally-lake/mobile start",
     "build:mobile": "pnpm --filter @tally-lake/mobile build:android",
+    "update:mobile": "pnpm --filter @tally-lake/mobile update:preview",
     "build": "pnpm -r --filter \"./packages/*\" build && pnpm --filter @tally-lake/api-worker build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
