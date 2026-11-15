@@ -8,6 +8,8 @@
     "start:clear": "expo start --dev-client -c",
     "android": "expo run:android",
     "build:android": "eas build -p android --profile development",
+    "build:preview": "eas build -p android --profile preview",
+    "update:preview": "eas update --branch preview",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -28,6 +30,7 @@
     "expo-sqlite": "~15.1.2",
     "expo-status-bar": "~2.0.1",
     "expo-system-ui": "~4.0.8",
+    "expo-updates": "~0.27.5",
     "i18next": "^24.2.2",
     "lucide-react-native": "^0.475.0",
     "query-string": "^7.1.3",
