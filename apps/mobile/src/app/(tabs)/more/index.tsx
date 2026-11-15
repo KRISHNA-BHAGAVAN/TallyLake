@@ -183,7 +183,9 @@ export default function MoreScreen() {
                 onPress={() => handleLanguageSwitch('en')}
                 style={[styles.langPill, i18n.language === 'en' && styles.langPillActive]}
               >
-                <Text style={[styles.langPillText, i18n.language === 'en' && styles.langPillTextActive]}>
+                <Text
+                  style={[styles.langPillText, i18n.language === 'en' && styles.langPillTextActive]}
+                >
                   EN
                 </Text>
               </TouchableOpacity>
@@ -191,7 +193,9 @@ export default function MoreScreen() {
                 onPress={() => handleLanguageSwitch('te')}
                 style={[styles.langPill, i18n.language === 'te' && styles.langPillActive]}
               >
-                <Text style={[styles.langPillText, i18n.language === 'te' && styles.langPillTextActive]}>
+                <Text
+                  style={[styles.langPillText, i18n.language === 'te' && styles.langPillTextActive]}
+                >
                   తెలుగు
                 </Text>
               </TouchableOpacity>
@@ -222,7 +226,9 @@ export default function MoreScreen() {
                 <ShieldCheck size={22} color="#0052FF" strokeWidth={1.75} />
               </View>
               <View style={styles.menuContent}>
-                <Text style={[styles.menuLabel, { color: '#0052FF' }]}>Log In / Activate Cloud</Text>
+                <Text style={[styles.menuLabel, { color: '#0052FF' }]}>
+                  Log In / Activate Cloud
+                </Text>
                 <Text style={styles.menuSubText}>Verify via WhatsApp OTP</Text>
               </View>
               <ChevronRight size={18} color="#94A3B8" strokeWidth={2} />

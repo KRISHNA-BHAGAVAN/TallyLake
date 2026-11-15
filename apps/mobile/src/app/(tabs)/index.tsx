@@ -64,7 +64,12 @@ export default function DashboardScreen() {
         <View style={styles.headerLeft}>
           <Text style={styles.businessName}>{business?.name || t('common.appName')}</Text>
           <View style={styles.bookPill}>
-            <BookOpen size={11} color={colors.brandPrimary} strokeWidth={2.2} style={styles.bookIcon} />
+            <BookOpen
+              size={11}
+              color={colors.brandPrimary}
+              strokeWidth={2.2}
+              style={styles.bookIcon}
+            />
             <Text style={styles.bookText}>Primary Khata</Text>
           </View>
         </View>
@@ -108,7 +113,12 @@ export default function DashboardScreen() {
           <View style={styles.alertRow}>
             {metrics.overdueCustomersCount > 0 && (
               <View style={[styles.alertBadge, { backgroundColor: colors.statusDebitSoft }]}>
-                <AlertCircle size={14} color={colors.statusDebit} strokeWidth={2} style={styles.alertIcon} />
+                <AlertCircle
+                  size={14}
+                  color={colors.statusDebit}
+                  strokeWidth={2}
+                  style={styles.alertIcon}
+                />
                 <Text style={[styles.alertText, { color: colors.statusDebit }]}>
                   {metrics.overdueCustomersCount} {t('dashboard.overdueCustomers')}
                 </Text>
@@ -116,7 +126,12 @@ export default function DashboardScreen() {
             )}
             {metrics.lowStockCount > 0 && (
               <View style={[styles.alertBadge, { backgroundColor: colors.statusWarningSoft }]}>
-                <Package size={14} color={colors.statusWarning} strokeWidth={2} style={styles.alertIcon} />
+                <Package
+                  size={14}
+                  color={colors.statusWarning}
+                  strokeWidth={2}
+                  style={styles.alertIcon}
+                />
                 <Text style={[styles.alertText, { color: colors.statusWarning }]}>
                   {metrics.lowStockCount} {t('dashboard.lowStockAlert')}
                 </Text>
@@ -141,7 +156,12 @@ export default function DashboardScreen() {
             activeOpacity={0.8}
             onPress={() => router.push('/invoices/create')}
           >
-            <FilePlus2 size={18} color={colors.textPrimary} strokeWidth={2.2} style={styles.btnIcon} />
+            <FilePlus2
+              size={18}
+              color={colors.textPrimary}
+              strokeWidth={2.2}
+              style={styles.btnIcon}
+            />
             <Text style={styles.actionBtnTextSecondary}>{t('dashboard.createBill')}</Text>
           </TouchableOpacity>
         </View>
@@ -153,7 +173,12 @@ export default function DashboardScreen() {
 
         {metrics.recentTransactions.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Receipt size={36} color={colors.textMuted} strokeWidth={1.5} style={styles.emptyIcon} />
+            <Receipt
+              size={36}
+              color={colors.textMuted}
+              strokeWidth={1.5}
+              style={styles.emptyIcon}
+            />
             <Text style={styles.emptyText}>{t('dashboard.noTransactions')}</Text>
           </View>
         ) : (
@@ -175,7 +200,9 @@ export default function DashboardScreen() {
                     <Icon size={16} color={amountColor} strokeWidth={2.5} />
                   </View>
                   <View style={styles.txLeft}>
-                    <Text style={styles.txCustomerName} numberOfLines={1}>{tx.customer_name}</Text>
+                    <Text style={styles.txCustomerName} numberOfLines={1}>
+                      {tx.customer_name}
+                    </Text>
                     <Text style={styles.txDate}>
                       {new Date(tx.occurred_at).toLocaleDateString()} •{' '}
                       {tx.description || tx.entry_type}

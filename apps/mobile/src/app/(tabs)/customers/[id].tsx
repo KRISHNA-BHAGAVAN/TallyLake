@@ -302,7 +302,11 @@ export default function CustomerDetailScreen() {
 
       {/* Quick Action Pills: WhatsApp, SMS, UPI QR, Share PDF */}
       <View style={styles.actionsRow}>
-        <TouchableOpacity onPress={handleWhatsAppReminder} style={styles.actionPill} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={handleWhatsAppReminder}
+          style={styles.actionPill}
+          activeOpacity={0.7}
+        >
           <MessageSquare size={14} color="#16A34A" strokeWidth={2} style={{ marginRight: 5 }} />
           <Text style={[styles.actionPillText, { color: '#16A34A' }]}>WhatsApp</Text>
         </TouchableOpacity>
@@ -310,7 +314,11 @@ export default function CustomerDetailScreen() {
           <Mail size={14} color="#0052FF" strokeWidth={2} style={{ marginRight: 5 }} />
           <Text style={[styles.actionPillText, { color: '#0052FF' }]}>SMS</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setQrModalVisible(true)} style={styles.actionPill} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={() => setQrModalVisible(true)}
+          style={styles.actionPill}
+          activeOpacity={0.7}
+        >
           <QrCode size={14} color="#0F172A" strokeWidth={2} style={{ marginRight: 5 }} />
           <Text style={styles.actionPillText}>UPI QR</Text>
         </TouchableOpacity>

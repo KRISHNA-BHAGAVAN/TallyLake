@@ -47,27 +47,21 @@ export default function TabsLayout() {
         name="customers/index"
         options={{
           title: t('customers.title'),
-          tabBarIcon: ({ color, size }) => (
-            <Users size={22} color={color} strokeWidth={2} />
-          ),
+          tabBarIcon: ({ color, size }) => <Users size={22} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
         name="invoices/index"
         options={{
           title: t('invoices.title'),
-          tabBarIcon: ({ color, size }) => (
-            <Receipt size={22} color={color} strokeWidth={2} />
-          ),
+          tabBarIcon: ({ color, size }) => <Receipt size={22} color={color} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
         name="more/index"
         options={{
           title: t('more.title'),
-          tabBarIcon: ({ color, size }) => (
-            <Menu size={22} color={color} strokeWidth={2} />
-          ),
+          tabBarIcon: ({ color, size }) => <Menu size={22} color={color} strokeWidth={2} />,
         }}
       />
 

@@ -131,7 +131,9 @@ export default function CustomersScreen() {
           <View style={styles.emptyContainer}>
             <Users size={40} color="#94A3B8" strokeWidth={1.5} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No Customers Found</Text>
-            <Text style={styles.emptySub}>Add your first customer or party to start managing ledger entries.</Text>
+            <Text style={styles.emptySub}>
+              Add your first customer or party to start managing ledger entries.
+            </Text>
           </View>
         }
         renderItem={({ item }) => {
@@ -146,7 +148,11 @@ export default function CustomersScreen() {
 
           const isDue = item.balance.netBalanceMinor > 0;
           const isAdvance = item.balance.netBalanceMinor < 0;
-          const amountColor = isDue ? colors.statusDebit : isAdvance ? colors.statusCredit : '#64748B';
+          const amountColor = isDue
+            ? colors.statusDebit
+            : isAdvance
+              ? colors.statusCredit
+              : '#64748B';
 
           return (
             <View style={styles.groupContainer}>
@@ -162,13 +168,18 @@ export default function CustomersScreen() {
 
                   <View style={styles.customerInfo}>
                     <View style={styles.nameRow}>
-                      <Text style={styles.customerName} numberOfLines={1}>{item.name}</Text>
+                      <Text style={styles.customerName} numberOfLines={1}>
+                        {item.name}
+                      </Text>
                       {isParent && (
                         <View style={styles.parentBadge}>
-                          <Building2 size={11} color="#0052FF" strokeWidth={2} style={styles.badgeIcon} />
-                          <Text style={styles.parentBadgeText}>
-                            {subCustomers.length} Branches
-                          </Text>
+                          <Building2
+                            size={11}
+                            color="#0052FF"
+                            strokeWidth={2}
+                            style={styles.badgeIcon}
+                          />
+                          <Text style={styles.parentBadgeText}>{subCustomers.length} Branches</Text>
                         </View>
                       )}
                     </View>
@@ -184,9 +195,18 @@ export default function CustomersScreen() {
                     <Text style={[styles.balanceAmount, { color: amountColor }]}>
                       {formatINR(Math.abs(item.balance.netBalanceMinor))}
                     </Text>
-                    <View style={[styles.statusPill, {
-                      backgroundColor: isDue ? colors.statusDebitSoft : isAdvance ? colors.statusCreditSoft : '#F1F5F9'
-                    }]}>
+                    <View
+                      style={[
+                        styles.statusPill,
+                        {
+                          backgroundColor: isDue
+                            ? colors.statusDebitSoft
+                            : isAdvance
+                              ? colors.statusCreditSoft
+                              : '#F1F5F9',
+                        },
+                      ]}
+                    >
                       <Text style={[styles.balanceLabel, { color: amountColor }]}>
                         {isDue
                           ? t('customers.netDue')
@@ -216,9 +236,7 @@ export default function CustomersScreen() {
                     onPress={() => toggleExpand(item.id)}
                     style={styles.expandToggle}
                   >
-                    <Text style={styles.expandText}>
-                      {isExpanded ? 'Hide' : 'Show'}
-                    </Text>
+                    <Text style={styles.expandText}>{isExpanded ? 'Hide' : 'Show'}</Text>
                     {isExpanded ? (
                       <ChevronUp size={14} color="#0052FF" strokeWidth={2} />
                     ) : (
@@ -233,7 +251,11 @@ export default function CustomersScreen() {
                 <View style={styles.subCustomerContainer}>
                   {subCustomers.map((sc) => {
                     const scDue = sc.balance.netBalanceMinor > 0;
-                    const scColor = scDue ? colors.statusDebit : sc.balance.netBalanceMinor < 0 ? colors.statusCredit : '#64748B';
+                    const scColor = scDue
+                      ? colors.statusDebit
+                      : sc.balance.netBalanceMinor < 0
+                        ? colors.statusCredit
+                        : '#64748B';
 
                     return (
                       <TouchableOpacity
@@ -244,10 +266,17 @@ export default function CustomersScreen() {
                       >
                         <View style={styles.subBranchLine} />
                         <View style={styles.subCustomerInfo}>
-                          <Text style={styles.subCustomerName} numberOfLines={1}>{sc.name}</Text>
+                          <Text style={styles.subCustomerName} numberOfLines={1}>
+                            {sc.name}
+                          </Text>
                           {sc.phone && (
                             <View style={styles.phoneRow}>
-                              <Phone size={11} color="#94A3B8" strokeWidth={2} style={styles.phoneIcon} />
+                              <Phone
+                                size={11}
+                                color="#94A3B8"
+                                strokeWidth={2}
+                                style={styles.phoneIcon}
+                              />
                               <Text style={styles.subCustomerPhone}>{sc.phone}</Text>
                             </View>
                           )}
