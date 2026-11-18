@@ -19,8 +19,8 @@ export function SyncBadge() {
   }, []);
 
   let badgeText = t('common.synced');
-  let bgColor: string = colors.statusCreditSoft;
-  let textColor: string = colors.statusCredit;
+  let bgColor: string = colors.bgSecondary;
+  let textColor: string = colors.textSecondary;
   let showSpinner = false;
   let IconComponent = Check;
 
@@ -46,8 +46,8 @@ export function SyncBadge() {
     case 'ONLINE_SYNCED':
     default:
       badgeText = t('common.synced');
-      bgColor = colors.statusCreditSoft;
-      textColor = colors.statusCredit;
+      bgColor = colors.bgSecondary;
+      textColor = colors.textSecondary;
       IconComponent = Check;
       break;
   }
@@ -79,7 +79,8 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   text: {
-    fontSize: 11,
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.2,
   },

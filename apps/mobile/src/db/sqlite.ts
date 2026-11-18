@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import { SyncEntityType, SyncOperation } from '@tally-lake/contracts';
+import { generateUUID } from '../utils/uuid';
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 
@@ -9,6 +10,10 @@ export async function getLocalDb(): Promise<SQLite.SQLiteDatabase> {
     await initDatabase(dbInstance);
   }
   return dbInstance;
+}
+
+export function resetDbInstance(): void {
+  dbInstance = null;
 }
 
 export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -30,6 +35,7 @@ export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
       email TEXT,
       notes TEXT,
       parent_customer_id TEXT,
+      opening_balance_type TEXT,
       is_archived INTEGER DEFAULT 0,
       version INTEGER DEFAULT 1,
       created_at TEXT NOT NULL,
@@ -41,6 +47,7 @@ export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
       business_id TEXT NOT NULL,
       customer_id TEXT NOT NULL,
       entry_type TEXT NOT NULL,
+      opening_balance_type TEXT,
       amount_minor INTEGER NOT NULL,
       currency TEXT DEFAULT 'INR',
       occurred_at TEXT NOT NULL,
@@ -162,7 +169,93 @@ export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
       last_error TEXT,
       sync_status TEXT DEFAULT 'PENDING'
     );
+
+    CREATE TABLE IF NOT EXISTS cash_transactions (
+      id TEXT PRIMARY KEY,
+      business_id TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      type TEXT NOT NULL CHECK(type IN ('IN', 'OUT', 'CASH_IN', 'CASH_OUT')),
+      category TEXT NOT NULL,
+      contact_name TEXT,
+      notes TEXT,
+      occurred_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS expenses (
+      id TEXT PRIMARY KEY,
+      business_id TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      category TEXT NOT NULL,
+      description TEXT,
+      payment_method TEXT,
+      attachment_uri TEXT,
+      expense_date TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS expense_categories (
+      id TEXT PRIMARY KEY,
+      business_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      is_default INTEGER DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS attachments (
+      id TEXT PRIMARY KEY,
+      business_id TEXT NOT NULL,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      local_file_path TEXT NOT NULL,
+      file_key TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      content_type TEXT NOT NULL,
+      file_size_bytes INTEGER NOT NULL,
+      status TEXT DEFAULT 'pending_upload',
+      upload_error TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
+
+  // Non-destructive migrations for existing pre-v2 databases:
+  const ledgerColumns = await db.getAllAsync<{ name: string }>(
+    'PRAGMA table_info(ledger_entries);'
+  );
+  const hasLedgerOpeningBal = ledgerColumns.some((col) => col.name === 'opening_balance_type');
+  if (!hasLedgerOpeningBal) {
+    await db.execAsync('ALTER TABLE ledger_entries ADD COLUMN opening_balance_type TEXT;');
+  }
+
+  const customerColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(customers);');
+  const hasCustOpeningBal = customerColumns.some((col) => col.name === 'opening_balance_type');
+  if (!hasCustOpeningBal) {
+    await db.execAsync('ALTER TABLE customers ADD COLUMN opening_balance_type TEXT;');
+  }
+
+  // Secondary indexes for performance & fast lookups
+  await db.execAsync(`
+    CREATE INDEX IF NOT EXISTS idx_customers_biz ON customers(business_id, is_archived);
+    CREATE INDEX IF NOT EXISTS idx_customers_parent ON customers(parent_customer_id);
+    CREATE INDEX IF NOT EXISTS idx_ledger_cust_date ON ledger_entries(customer_id, occurred_at);
+    CREATE INDEX IF NOT EXISTS idx_ledger_biz_type_date ON ledger_entries(business_id, entry_type, occurred_at);
+    CREATE INDEX IF NOT EXISTS idx_payments_cust_date ON payments(customer_id, payment_date);
+    CREATE INDEX IF NOT EXISTS idx_payment_alloc_payment ON payment_allocations(payment_id);
+    CREATE INDEX IF NOT EXISTS idx_cash_tx_biz_date ON cash_transactions(business_id, occurred_at);
+    CREATE INDEX IF NOT EXISTS idx_expenses_biz_date ON expenses(business_id, expense_date);
+    CREATE INDEX IF NOT EXISTS idx_expenses_biz_cat ON expenses(business_id, category);
+    CREATE INDEX IF NOT EXISTS idx_sync_outbox_status ON sync_outbox(sync_status);
+    CREATE INDEX IF NOT EXISTS idx_attachments_entity ON attachments(entity_id);
+    CREATE INDEX IF NOT EXISTS idx_attachments_status ON attachments(status);
+  `);
+
+  // Version tracking: ensure user_version is bumped to 2
+  const versionRow = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;');
+  if ((versionRow?.user_version ?? 0) < 2) {
+    await db.execAsync('PRAGMA user_version = 2;');
+  }
 }
 
 /**
@@ -179,7 +272,7 @@ export async function enqueueOutbox(
     `INSERT INTO sync_outbox (id, entity_type, entity_id, operation, payload, created_at, attempt_count, sync_status)
      VALUES (?, ?, ?, ?, ?, ?, 0, 'PENDING')`,
     [
-      crypto.randomUUID(),
+      generateUUID(),
       entityType,
       entityId,
       operation,

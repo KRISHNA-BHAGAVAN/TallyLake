@@ -7,3 +7,5 @@ coverage
 packages/database/drizzle
 pnpm-lock.yaml
 .neon
+.agents
+*.md

@@ -15,10 +15,12 @@ import { useAuth } from '../../auth/auth-context';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { colors, radii, spacing, typography } from '../../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function LoginScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { login, deviceId } = useAuth();
 
   const [phone, setPhone] = useState('');
@@ -103,7 +105,15 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingTop: Math.max(insets.top, spacing.xl),
+            paddingBottom: Math.max(insets.bottom, spacing.xl),
+          },
+        ]}
+      >
         <View style={styles.header}>
           <Text style={styles.brandTitle}>{t('common.appName')}</Text>
           <Text style={styles.subtitle}>{t('auth.subtitle')}</Text>

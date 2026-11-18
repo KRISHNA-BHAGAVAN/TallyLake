@@ -15,6 +15,21 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, 'node_modules'),
 ];
 
+// Force single canonical instances of singleton packages (React, React Native)
+const canonicalReact = path.resolve(workspaceRoot, 'node_modules/react');
+const canonicalReactNative = path.resolve(workspaceRoot, 'node_modules/react-native');
+
+config.resolver.extraNodeModules = {
+  ...config.resolver.extraNodeModules,
+  react: canonicalReact,
+  'react-native': canonicalReactNative,
+};
+
+config.resolver.blockList = [
+  ...(Array.isArray(config.resolver.blockList) ? config.resolver.blockList : []),
+  /.*\/node_modules\/\.pnpm\/.*/,
+];
+
 // Ensure Metro doesn't duplicate packages
 config.resolver.disableHierarchicalLookup = false;
 

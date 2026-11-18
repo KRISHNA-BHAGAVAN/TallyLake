@@ -2,6 +2,8 @@ import type { LedgerEntry } from '@tally-lake/contracts';
 
 export interface CustomerBalanceSummary {
   openingBalanceMinor: number;
+  openingReceivableMinor: number;
+  openingAdvanceMinor: number;
   totalGaveMinor: number;
   totalGotMinor: number;
   netBalanceMinor: number; // Positive = Customer owes us (Debit/Receivable), Negative = We owe customer (Credit/Advance)
@@ -18,7 +20,8 @@ export interface EntryWithRunningBalance extends LedgerEntry {
  * Closing due = Opening due + You Gave - You Got
  */
 export function calculateCustomerBalance(entries: LedgerEntry[]): CustomerBalanceSummary {
-  let openingBalanceMinor = 0;
+  let openingReceivableMinor = 0;
+  let openingAdvanceMinor = 0;
   let totalGaveMinor = 0;
   let totalGotMinor = 0;
 
@@ -27,7 +30,12 @@ export function calculateCustomerBalance(entries: LedgerEntry[]): CustomerBalanc
 
     switch (entry.entryType) {
       case 'OPENING_BALANCE':
-        openingBalanceMinor += entry.amountMinor;
+        if (entry.openingBalanceType === 'YOU_GOT') {
+          openingAdvanceMinor += entry.amountMinor;
+        } else {
+          // Defaults to YOU_GAVE (receivable/debt) if undefined or null
+          openingReceivableMinor += entry.amountMinor;
+        }
         break;
       case 'YOU_GAVE':
         totalGaveMinor += entry.amountMinor;
@@ -42,6 +50,7 @@ export function calculateCustomerBalance(entries: LedgerEntry[]): CustomerBalanc
     }
   }
 
+  const openingBalanceMinor = openingReceivableMinor - openingAdvanceMinor;
   const netBalanceMinor = openingBalanceMinor + totalGaveMinor - totalGotMinor;
 
   let balanceType: CustomerBalanceSummary['balanceType'] = 'SETTLED';
@@ -53,6 +62,8 @@ export function calculateCustomerBalance(entries: LedgerEntry[]): CustomerBalanc
 
   return {
     openingBalanceMinor,
+    openingReceivableMinor,
+    openingAdvanceMinor,
     totalGaveMinor,
     totalGotMinor,
     netBalanceMinor,
@@ -65,18 +76,29 @@ export function calculateCustomerBalance(entries: LedgerEntry[]): CustomerBalanc
  * (oldest to newest).
  */
 export function calculateRunningBalances(entries: LedgerEntry[]): EntryWithRunningBalance[] {
-  // Sort oldest first
-  const sorted = [...entries].sort(
-    (a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()
-  );
+  // Sort oldest first with deterministic tie-breaker
+  const sorted = [...entries].sort((a, b) => {
+    const timeA = new Date(a.occurredAt).getTime();
+    const timeB = new Date(b.occurredAt).getTime();
+    const safeTimeA = Number.isNaN(timeA) ? 0 : timeA;
+    const safeTimeB = Number.isNaN(timeB) ? 0 : timeB;
+    if (safeTimeA !== safeTimeB) {
+      return safeTimeA - safeTimeB;
+    }
+    return (a.id || '').localeCompare(b.id || '');
+  });
 
   let currentBalance = 0;
   return sorted.map((entry) => {
     if (entry.status !== 'REVERSED') {
-      if (entry.entryType === 'OPENING_BALANCE' || entry.entryType === 'YOU_GAVE') {
-        currentBalance += entry.amountMinor;
-      } else if (entry.entryType === 'YOU_GOT') {
+      const isCredit =
+        entry.entryType === 'YOU_GOT' ||
+        (entry.entryType === 'OPENING_BALANCE' && entry.openingBalanceType === 'YOU_GOT');
+
+      if (isCredit) {
         currentBalance -= entry.amountMinor;
+      } else if (entry.entryType === 'YOU_GAVE' || entry.entryType === 'OPENING_BALANCE') {
+        currentBalance += entry.amountMinor;
       }
     }
     return {

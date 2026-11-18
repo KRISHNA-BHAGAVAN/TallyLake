@@ -1,6 +1,8 @@
 import NetInfo from '@react-native-community/netinfo';
 import * as SecureStore from 'expo-secure-store';
 import { getLocalDb, getPendingOutbox, markOutboxSynced } from '../db/sqlite';
+import { getPendingAttachments, updateAttachmentStatus } from '../db/local-queries';
+import { uploadAttachmentToServer } from '../services/attachments';
 import { SyncPushRequest, SyncPullResponse } from '@tally-lake/contracts';
 
 export type SyncState = 'ONLINE_SYNCED' | 'SYNCING' | 'PENDING_SYNC' | 'OFFLINE';
@@ -47,7 +49,8 @@ export async function getLastSyncCursor(): Promise<number> {
 export async function triggerSync(
   apiUrl: string,
   token: string,
-  deviceId: string
+  deviceId: string,
+  businessId?: string
 ): Promise<boolean> {
   if (syncInProgress) return false;
 
@@ -184,6 +187,19 @@ export async function triggerSync(
         });
 
         await SecureStore.setItemAsync('tally_last_sync_cursor', pullData.nextCursor.toString());
+      }
+    }
+
+    // 3. UPLOAD pending bill attachments to Cloudflare R2 via Worker
+    if (businessId) {
+      const pendingAttachments = await getPendingAttachments(db, businessId);
+      for (const att of pendingAttachments) {
+        const uploadResult = await uploadAttachmentToServer(att, apiUrl, token);
+        if (uploadResult.success) {
+          await updateAttachmentStatus(db, att.id, 'synced', null);
+        } else {
+          await updateAttachmentStatus(db, att.id, 'failed', uploadResult.error);
+        }
       }
     }
 

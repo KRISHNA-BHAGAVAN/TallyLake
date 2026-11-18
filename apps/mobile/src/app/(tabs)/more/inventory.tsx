@@ -18,13 +18,16 @@ import { getLocalDb, enqueueOutbox } from '../../../db/sqlite';
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { colors, radii, spacing, typography } from '../../../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatINR, rupeesToPaise } from '@tally-lake/core';
 import { InventoryItem } from '@tally-lake/contracts';
+import { generateUUID } from '../../../utils/uuid';
 
 export default function InventoryScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { business } = useAuth();
+  const insets = useSafeAreaInsets();
   const businessId = business?.id || '00000000-0000-0000-0000-000000000001';
 
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -95,7 +98,7 @@ export default function InventoryScreen() {
 
     try {
       const db = await getLocalDb();
-      const itemId = crypto.randomUUID();
+      const itemId = generateUUID();
       const now = new Date().toISOString();
       const opStock = parseFloat(openingStock) || 0;
       const lowThresh = parseFloat(lowStockThreshold) || 5;
@@ -161,7 +164,7 @@ export default function InventoryScreen() {
 
     try {
       const db = await getLocalDb();
-      const movId = crypto.randomUUID();
+      const movId = generateUUID();
       const now = new Date().toISOString();
       const change = adjType === 'STOCK_IN' ? qty : -qty;
 
@@ -209,7 +212,7 @@ export default function InventoryScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + spacing.sm }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backText}>← {t('common.back')}</Text>
         </TouchableOpacity>
@@ -228,7 +231,10 @@ export default function InventoryScreen() {
         data={items}
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[
+          styles.list,
+          { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.xl },
+        ]}
         renderItem={({ item }) => {
           const isLow = item.currentStock <= item.lowStockThreshold;
 
@@ -244,7 +250,7 @@ export default function InventoryScreen() {
                 </View>
 
                 <View style={styles.stockCol}>
-                  <Text style={[styles.stockVal, isLow && { color: colors.statusDebit }]}>
+                  <Text style={[styles.stockVal, isLow && { color: colors.statusWarning }]}>
                     {item.currentStock} {item.unit}
                   </Text>
                   {isLow && (
@@ -359,15 +365,15 @@ export default function InventoryScreen() {
                 style={[
                   styles.toggleBtn,
                   adjType === 'STOCK_IN' && {
-                    backgroundColor: colors.statusCreditSoft,
-                    borderColor: colors.statusCredit,
+                    backgroundColor: colors.brandSoft,
+                    borderColor: colors.brandPrimary,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.toggleText,
-                    adjType === 'STOCK_IN' && { color: colors.statusCredit },
+                    adjType === 'STOCK_IN' && { color: colors.brandPrimary },
                   ]}
                 >
                   + Stock In (Purchase / Return)
@@ -379,15 +385,15 @@ export default function InventoryScreen() {
                 style={[
                   styles.toggleBtn,
                   adjType === 'STOCK_OUT' && {
-                    backgroundColor: colors.statusDebitSoft,
-                    borderColor: colors.statusDebit,
+                    backgroundColor: colors.brandSoft,
+                    borderColor: colors.brandPrimary,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.toggleText,
-                    adjType === 'STOCK_OUT' && { color: colors.statusDebit },
+                    adjType === 'STOCK_OUT' && { color: colors.brandPrimary },
                   ]}
                 >
                   - Stock Out (Damage / Loss)
@@ -436,7 +442,6 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl,
     paddingBottom: spacing.sm,
     backgroundColor: colors.bgPrimary,
     borderBottomWidth: 1,
@@ -498,7 +503,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   lowBadge: {
-    backgroundColor: colors.statusDebitSoft,
+    backgroundColor: colors.statusWarningSoft,
     paddingHorizontal: spacing.xs,
     paddingVertical: 2,
     borderRadius: radii.sm,
@@ -506,7 +511,7 @@ const styles = StyleSheet.create({
   },
   lowBadgeText: {
     ...typography.caption,
-    color: colors.statusDebit,
+    color: colors.statusWarning,
     fontWeight: '700',
   },
   itemFooter: {

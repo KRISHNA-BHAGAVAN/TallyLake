@@ -22,15 +22,20 @@ import {
   ShieldCheck,
   Building,
   RefreshCw,
+  Wallet,
+  Receipt,
+  BarChart3,
 } from 'lucide-react-native';
 import { useAuth } from '../../../auth/auth-context';
 import { triggerSync } from '../../../sync/sync-engine';
 import { SyncBadge } from '../../../components/SyncBadge';
 import { colors, radii, spacing, typography } from '../../../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function MoreScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user, business, isAuthenticated, logout, token, deviceId, hasAppPin, setAppPin } =
     useAuth();
 
@@ -50,7 +55,7 @@ export default function MoreScreen() {
       return;
     }
     setSyncing(true);
-    const success = await triggerSync(apiUrl, token, deviceId);
+    const success = await triggerSync(apiUrl, token, deviceId, business?.id);
     setSyncing(false);
     if (success) {
       Alert.alert(t('common.success'), 'Data synchronized successfully.');
@@ -73,12 +78,15 @@ export default function MoreScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + 10 }]}>
         <Text style={styles.title}>{t('more.title')}</Text>
         <SyncBadge />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: 40 + insets.bottom }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Business Profile Card */}
         <View style={styles.bizCard}>
           <View style={styles.bizIconContainer}>
@@ -94,6 +102,57 @@ export default function MoreScreen() {
         {/* Menu Section 1: Business Operations */}
         <View style={styles.menuSection}>
           <Text style={styles.sectionHeader}>OPERATIONS</Text>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => router.push('/more/cashbook')}
+          >
+            <View style={styles.menuIconContainer}>
+              <Wallet size={22} color="#334155" strokeWidth={1.75} />
+            </View>
+            <View style={styles.menuContent}>
+              <Text style={styles.menuLabel}>{t('more.cashbook', 'Daily Cashbook')}</Text>
+              <Text style={styles.menuSubText}>Record cash in, cash out & daily balance</Text>
+            </View>
+            <ChevronRight size={18} color="#94A3B8" strokeWidth={2} />
+          </TouchableOpacity>
+
+          <View style={styles.divider} />
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => router.push('/more/expenses')}
+          >
+            <View style={styles.menuIconContainer}>
+              <Receipt size={22} color="#334155" strokeWidth={1.75} />
+            </View>
+            <View style={styles.menuContent}>
+              <Text style={styles.menuLabel}>{t('more.expenses', 'Expenses')}</Text>
+              <Text style={styles.menuSubText}>Track category expenses & monthly spend</Text>
+            </View>
+            <ChevronRight size={18} color="#94A3B8" strokeWidth={2} />
+          </TouchableOpacity>
+
+          <View style={styles.divider} />
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => router.push('/more/reports')}
+          >
+            <View style={styles.menuIconContainer}>
+              <BarChart3 size={22} color="#334155" strokeWidth={1.75} />
+            </View>
+            <View style={styles.menuContent}>
+              <Text style={styles.menuLabel}>{t('more.reports', 'Reports & Statements')}</Text>
+              <Text style={styles.menuSubText}>Khata balance, cashbook & expense summaries</Text>
+            </View>
+            <ChevronRight size={18} color="#94A3B8" strokeWidth={2} />
+          </TouchableOpacity>
+
+          <View style={styles.divider} />
 
           <TouchableOpacity
             style={styles.menuItem}
@@ -161,7 +220,7 @@ export default function MoreScreen() {
               <Cloud size={22} color="#334155" strokeWidth={1.75} />
             </View>
             <View style={styles.menuContent}>
-              <Text style={styles.menuLabel}>{t('more.cloudSync')}</Text>
+              <Text style={styles.menuLabel}>{t('more.backupStatus')}</Text>
               <Text style={styles.menuSubText}>Sync local ledger changes to cloud</Text>
             </View>
             <RefreshCw size={16} color={syncing ? '#0052FF' : '#94A3B8'} strokeWidth={2} />
@@ -208,10 +267,10 @@ export default function MoreScreen() {
           {isAuthenticated ? (
             <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={logout}>
               <View style={styles.menuIconContainer}>
-                <LogOut size={22} color="#DC2626" strokeWidth={1.75} />
+                <LogOut size={22} color={colors.textSecondary} strokeWidth={1.75} />
               </View>
               <View style={styles.menuContent}>
-                <Text style={[styles.menuLabel, { color: '#DC2626' }]}>Sign Out</Text>
+                <Text style={[styles.menuLabel, { color: colors.textSecondary }]}>Sign Out</Text>
                 <Text style={styles.menuSubText}>Logs out of active session</Text>
               </View>
               <ChevronRight size={18} color="#94A3B8" strokeWidth={2} />
@@ -288,13 +347,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 48,
     paddingBottom: 14,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
   title: {
+    fontFamily: 'Segoe UI',
     fontSize: 22,
     fontWeight: '700',
     color: '#0F172A',
@@ -327,16 +386,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bizName: {
+    fontFamily: 'Segoe UI',
     fontSize: 16,
     fontWeight: '700',
     color: '#0F172A',
     marginBottom: 2,
   },
   bizSub: {
+    fontFamily: 'Segoe UI',
     fontSize: 13,
     color: '#64748B',
   },
   bizPhone: {
+    fontFamily: 'Segoe UI',
     fontSize: 12,
     color: '#94A3B8',
     marginTop: 2,
@@ -350,7 +412,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   sectionHeader: {
-    fontSize: 11,
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
     fontWeight: '700',
     color: '#94A3B8',
     letterSpacing: 0.8,
@@ -374,12 +437,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   menuLabel: {
+    fontFamily: 'Segoe UI',
     fontSize: 15,
     fontWeight: '600',
     color: '#1E293B',
     marginBottom: 2,
   },
   menuSubText: {
+    fontFamily: 'Segoe UI',
     fontSize: 12,
     color: '#64748B',
   },
@@ -399,9 +464,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
   },
   langPillActive: {
-    backgroundColor: '#0052FF',
+    backgroundColor: colors.brandPrimary,
   },
   langPillText: {
+    fontFamily: 'Segoe UI',
     fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
@@ -421,18 +487,21 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   modalTitle: {
+    fontFamily: 'Segoe UI',
     fontSize: 18,
     fontWeight: '700',
     color: '#0F172A',
     marginBottom: 6,
   },
   modalSub: {
+    fontFamily: 'Segoe UI',
     fontSize: 13,
     color: '#64748B',
     lineHeight: 18,
     marginBottom: 20,
   },
   pinInput: {
+    fontFamily: 'Segoe UI',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
@@ -456,6 +525,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modalCancelText: {
+    fontFamily: 'Segoe UI',
     fontSize: 14,
     fontWeight: '600',
     color: '#64748B',
@@ -464,11 +534,12 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 44,
     borderRadius: 10,
-    backgroundColor: '#0052FF',
+    backgroundColor: colors.brandPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalSaveText: {
+    fontFamily: 'Segoe UI',
     fontSize: 14,
     fontWeight: '600',
     color: '#FFFFFF',

@@ -9,7 +9,9 @@ import {
   IInvoiceRepository,
   IInventoryRepository,
   ISyncRepository,
+  IAttachmentRepository,
 } from '@tally-lake/database';
+import { FileStorage } from './services/storage/file-storage';
 
 export interface Env {
   ENVIRONMENT: string;
@@ -18,6 +20,7 @@ export interface Env {
   HYPERDRIVE?: {
     connectionString: string;
   };
+  ATTACHMENTS_BUCKET?: R2Bucket;
   META_WHATSAPP_PHONE_NUMBER_ID?: string;
   META_WHATSAPP_ACCESS_TOKEN?: string;
   META_WHATSAPP_API_VERSION?: string;
@@ -32,10 +35,12 @@ export interface Repositories {
   invoices: IInvoiceRepository;
   inventory: IInventoryRepository;
   sync: ISyncRepository;
+  attachments: IAttachmentRepository;
 }
 
 export type HonoVariables = {
   db: TallyLakeDb;
   repos: Repositories;
+  storage: FileStorage;
   auth?: AuthSessionPayload;
 };

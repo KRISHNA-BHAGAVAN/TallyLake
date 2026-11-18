@@ -3,11 +3,13 @@ import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/auth-context';
 import { colors, radii, spacing, typography } from '../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from './Button';
 
 export function AppLockOverlay() {
   const { t } = useTranslation();
   const { isAppLocked, unlockWithPin, unlockWithBiometrics } = useAuth();
+  const insets = useSafeAreaInsets();
   const [pin, setPin] = useState('');
   const [error, setError] = useState(false);
 
@@ -38,7 +40,15 @@ export function AppLockOverlay() {
 
   return (
     <Modal visible={isAppLocked} animationType="fade" transparent={false}>
-      <View style={styles.container}>
+      <View
+        style={[
+          styles.container,
+          {
+            paddingTop: Math.max(insets.top, spacing.xl),
+            paddingBottom: Math.max(insets.bottom, spacing.xl),
+          },
+        ]}
+      >
         <Text style={styles.title}>{t('auth.appLockTitle')}</Text>
         <Text style={styles.subtitle}>Tally Lake</Text>
 

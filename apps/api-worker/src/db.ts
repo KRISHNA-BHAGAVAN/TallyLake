@@ -9,6 +9,7 @@ import {
   DrizzleInvoiceRepository,
   DrizzleInventoryRepository,
   DrizzleSyncRepository,
+  DrizzleAttachmentRepository,
 } from '@tally-lake/database';
 import { Env, Repositories } from './types';
 
@@ -36,6 +37,7 @@ export function getDatabase(env: Env): { db: TallyLakeDb; repos: Repositories } 
     invoices: new DrizzleInvoiceRepository(db),
     inventory: new DrizzleInventoryRepository(db),
     sync: new DrizzleSyncRepository(db),
+    attachments: new DrizzleAttachmentRepository(db),
   };
 
   return { db, repos };
