@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 
 export interface DeviceContactNumber {
   id?: string;
@@ -34,17 +35,16 @@ function getContactsModule(): typeof import('expo-contacts') | null {
     return null;
   }
   try {
-    // Dynamic load so missing native module doesn't crash the entire app on load
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const native = requireOptionalNativeModule('ExpoContacts');
+    if (!native) {
+      _contactsModule = null;
+      return null;
+    }
     const mod = require('expo-contacts');
     if (mod && typeof mod.getPermissionsAsync === 'function') {
       _contactsModule = mod;
     }
   } catch (err) {
-    console.warn(
-      '[ContactsService] Native module ExpoContacts is not available in current installed build:',
-      err
-    );
     _contactsModule = null;
   }
   return _contactsModule;

@@ -1,7 +1,8 @@
-import { Platform } from 'react-native';
+import { Platform, Alert } from 'react-native';
 import * as FileSystem from 'expo-file-system';
-import * as ImagePicker from 'expo-image-picker';
-import * as DocumentPicker from 'expo-document-picker';
+import { requireOptionalNativeModule } from 'expo-modules-core';
+import type * as ImagePickerType from 'expo-image-picker';
+import type * as DocumentPickerType from 'expo-document-picker';
 import { generateUUID } from '../utils/uuid';
 import {
   ATTACHMENT_MAX_FILE_SIZE_BYTES,
@@ -9,6 +10,28 @@ import {
   ALLOWED_ATTACHMENT_EXTENSIONS,
 } from '@tally-lake/contracts';
 import { LocalAttachment } from '../db/local-queries';
+
+function getImagePicker(): typeof ImagePickerType | null {
+  if (Platform.OS === 'web') return null;
+  try {
+    const native = requireOptionalNativeModule('ExponentImagePicker');
+    if (!native) return null;
+    return require('expo-image-picker');
+  } catch {
+    return null;
+  }
+}
+
+function getDocumentPicker(): typeof DocumentPickerType | null {
+  if (Platform.OS === 'web') return null;
+  try {
+    const native = requireOptionalNativeModule('ExpoDocumentPicker');
+    if (!native) return null;
+    return require('expo-document-picker');
+  } catch {
+    return null;
+  }
+}
 
 export interface PickedAttachmentResult {
   id: string;
@@ -41,9 +64,18 @@ async function ensureAttachmentDirectory(): Promise<string> {
  */
 export async function pickPhotoAttachment(): Promise<PickedAttachmentResult | null> {
   try {
+    const ImagePicker = getImagePicker();
+    if (!ImagePicker) {
+      Alert.alert(
+        'Development Build Notice',
+        'Camera/Gallery attachment requires a new APK build with expo-image-picker. The rest of your bookkeeping works completely offline!'
+      );
+      return null;
+    }
+
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      alert('Photo library permission is required to attach bills.');
+      Alert.alert('Permission Required', 'Photo library permission is required to attach bills.');
       return null;
     }
 
@@ -101,9 +133,21 @@ export async function pickPhotoAttachment(): Promise<PickedAttachmentResult | nu
  */
 export async function takePhotoAttachment(): Promise<PickedAttachmentResult | null> {
   try {
+    const ImagePicker = getImagePicker();
+    if (!ImagePicker) {
+      Alert.alert(
+        'Development Build Notice',
+        'Camera/Gallery attachment requires a new APK build with expo-image-picker. The rest of your bookkeeping works completely offline!'
+      );
+      return null;
+    }
+
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      alert('Camera permission is required to capture photos of bills.');
+      Alert.alert(
+        'Permission Required',
+        'Camera permission is required to capture photos of bills.'
+      );
       return null;
     }
 
@@ -160,6 +204,15 @@ export async function takePhotoAttachment(): Promise<PickedAttachmentResult | nu
  */
 export async function pickPdfAttachment(): Promise<PickedAttachmentResult | null> {
   try {
+    const DocumentPicker = getDocumentPicker();
+    if (!DocumentPicker) {
+      Alert.alert(
+        'Development Build Notice',
+        'PDF document attachment requires a new APK build with expo-document-picker. The rest of your bookkeeping works completely offline!'
+      );
+      return null;
+    }
+
     const result = await DocumentPicker.getDocumentAsync({
       type: 'application/pdf',
       copyToCacheDirectory: true,
