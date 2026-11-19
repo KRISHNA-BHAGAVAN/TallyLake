@@ -35,13 +35,15 @@ function getContactsModule(): typeof import('expo-contacts') | null {
     return null;
   }
   try {
-    const native = requireOptionalNativeModule('ExpoContacts');
-    if (!native) {
-      _contactsModule = null;
-      return null;
+    if (typeof (global as any).nativeCallSyncHook !== 'undefined') {
+      const native = requireOptionalNativeModule('ExpoContacts');
+      if (!native) {
+        _contactsModule = null;
+        return null;
+      }
     }
     const mod = require('expo-contacts');
-    if (mod && typeof mod.getPermissionsAsync === 'function') {
+    if (mod && (typeof mod.getPermissionsAsync === 'function' || mod.setMockContactsList)) {
       _contactsModule = mod;
     }
   } catch (err) {

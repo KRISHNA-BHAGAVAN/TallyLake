@@ -81,6 +81,11 @@ describe('Tier 1: F22 — Dynamic Android Safe Area Insets & Layout Invariants',
       'androidStatusBar must be translucent'
     );
     assert.ok(appJson.expo.androidNavigationBar, 'Must configure androidNavigationBar');
+    const validNavVisibility = ['leanback', 'immersive', 'sticky-immersive', undefined];
+    assert.ok(
+      validNavVisibility.includes(appJson.expo.androidNavigationBar.visible),
+      `androidNavigationBar.visible must be one of ${JSON.stringify(validNavVisibility)}`
+    );
   });
 
   it('verifies TabsLayout hides tab bar on child detail and form routes', () => {

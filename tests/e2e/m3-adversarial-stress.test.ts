@@ -384,6 +384,12 @@ describe('Adversarial Challenge M3: Mobile Design System, Safe Area & Semantic C
 
       assert.equal(appJson.expo.androidNavigationBar.barStyle, 'dark-content');
       assert.equal(appJson.expo.androidNavigationBar.backgroundColor, '#FFFFFF');
+      assert.ok(
+        ['leanback', 'immersive', 'sticky-immersive', undefined].includes(
+          appJson.expo.androidNavigationBar.visible
+        ),
+        'androidNavigationBar.visible must not be invalid string'
+      );
     });
 
     it('verifies all 14 screens adopt dynamic useSafeAreaInsets to eliminate clipping', () => {
