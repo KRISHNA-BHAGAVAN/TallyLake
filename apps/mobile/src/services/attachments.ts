@@ -14,8 +14,10 @@ import { LocalAttachment } from '../db/local-queries';
 function getImagePicker(): typeof ImagePickerType | null {
   if (Platform.OS === 'web') return null;
   try {
-    const native = requireOptionalNativeModule('ExponentImagePicker');
-    if (!native) return null;
+    if (typeof (global as any).nativeCallSyncHook !== 'undefined') {
+      const native = requireOptionalNativeModule('ExponentImagePicker');
+      if (!native) return null;
+    }
     return require('expo-image-picker');
   } catch {
     return null;
@@ -25,8 +27,10 @@ function getImagePicker(): typeof ImagePickerType | null {
 function getDocumentPicker(): typeof DocumentPickerType | null {
   if (Platform.OS === 'web') return null;
   try {
-    const native = requireOptionalNativeModule('ExpoDocumentPicker');
-    if (!native) return null;
+    if (typeof (global as any).nativeCallSyncHook !== 'undefined') {
+      const native = requireOptionalNativeModule('ExpoDocumentPicker');
+      if (!native) return null;
+    }
     return require('expo-document-picker');
   } catch {
     return null;

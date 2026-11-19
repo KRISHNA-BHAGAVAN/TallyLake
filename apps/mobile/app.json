@@ -14,7 +14,6 @@
       "translucent": true
     },
     "androidNavigationBar": {
-      "visible": "default",
       "barStyle": "dark-content",
       "backgroundColor": "#FFFFFF"
     },

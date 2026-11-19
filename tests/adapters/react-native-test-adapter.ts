@@ -33,6 +33,16 @@ export const Alert = {
   alert: () => {},
 };
 
+export const NativeModules = {};
+
+export class NativeEventEmitter {
+  addListener() {
+    return { remove: () => {} };
+  }
+  removeAllListeners() {}
+  emit() {}
+}
+
 export default {
   Platform,
   StyleSheet,
@@ -46,4 +56,6 @@ export default {
   TextInput,
   KeyboardAvoidingView,
   Alert,
+  NativeModules,
+  NativeEventEmitter,
 };
