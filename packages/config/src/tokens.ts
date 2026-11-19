@@ -62,48 +62,64 @@ export const radii = {
   full: 9999,
 } as const;
 
+export const fontFamilies = {
+  regular: 'SegoeUI-Regular',
+  semiBold: 'SegoeUI-SemiBold',
+  bold: 'SegoeUI-Bold',
+  base: 'Segoe UI',
+} as const;
+
 export const typography = {
   headingLarge: {
+    fontFamily: 'Segoe UI',
     fontSize: 24,
     fontWeight: '700' as const,
     lineHeight: 32,
   },
   headingMedium: {
+    fontFamily: 'Segoe UI',
     fontSize: 20,
     fontWeight: '700' as const,
     lineHeight: 26,
   },
   headingSmall: {
+    fontFamily: 'Segoe UI',
     fontSize: 16,
     fontWeight: '600' as const,
     lineHeight: 22,
   },
   bodyLarge: {
+    fontFamily: 'Segoe UI',
     fontSize: 16,
     fontWeight: '400' as const,
     lineHeight: 22,
   },
   bodyMedium: {
+    fontFamily: 'Segoe UI',
     fontSize: 14,
     fontWeight: '400' as const,
     lineHeight: 20,
   },
   bodySmall: {
+    fontFamily: 'Segoe UI',
     fontSize: 12,
     fontWeight: '400' as const,
     lineHeight: 16,
   },
   caption: {
-    fontSize: 11,
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
     fontWeight: '500' as const,
-    lineHeight: 14,
+    lineHeight: 16,
   },
   amountLarge: {
+    fontFamily: 'Segoe UI',
     fontSize: 26,
     fontWeight: '800' as const,
     letterSpacing: -0.5,
   },
   amountMedium: {
+    fontFamily: 'Segoe UI',
     fontSize: 18,
     fontWeight: '700' as const,
   },

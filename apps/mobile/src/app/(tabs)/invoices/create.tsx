@@ -1,23 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  ScrollView,
-  Alert,
-  TouchableOpacity,
-  Switch,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../auth/auth-context';
 import { getLocalCustomers, saveLocalInvoice } from '../../../db/local-queries';
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
+import { Input } from '../../../components/Input';
 import { colors, radii, spacing, typography } from '../../../theme/tokens';
-import { rupeesToPaise, formatINR, computeInvoiceTotals } from '@tally-lake/core';
+import { formatINR, computeInvoiceTotals, rupeesToPaise } from '@tally-lake/core';
 import { Invoice, Customer } from '@tally-lake/contracts';
+import { validateInvoiceForm } from '../../../utils/validation';
+import { generateUUID } from '../../../utils/uuid';
 
 interface LineItemRow {
   id: string;
@@ -30,6 +25,7 @@ interface LineItemRow {
 export default function CreateInvoiceScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { business } = useAuth();
   const businessId = business?.id || '00000000-0000-0000-0000-000000000001';
 
@@ -41,7 +37,7 @@ export default function CreateInvoiceScreen() {
 
   const [items, setItems] = useState<LineItemRow[]>([
     {
-      id: crypto.randomUUID(),
+      id: generateUUID(),
       description: '',
       quantity: '1',
       unitPrice: '',
@@ -52,6 +48,14 @@ export default function CreateInvoiceScreen() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [saving, setSaving] = useState(false);
 
+  // Field validation errors
+  const [errors, setErrors] = useState<{
+    customerName?: string;
+    customerPhone?: string;
+    items?: string;
+    form?: string;
+  }>({});
+
   useEffect(() => {
     getLocalCustomers(businessId).then(setCustomers);
   }, [businessId]);
@@ -60,19 +64,25 @@ export default function CreateInvoiceScreen() {
     setSelectedCustomerId(c.id);
     setCustomerName(c.name);
     setCustomerPhone(c.phone || '');
+    if (errors.customerName) {
+      setErrors((prev) => ({ ...prev, customerName: undefined }));
+    }
   };
 
   const addItemRow = () => {
     setItems((prev) => [
       ...prev,
       {
-        id: crypto.randomUUID(),
+        id: generateUUID(),
         description: '',
         quantity: '1',
         unitPrice: '',
         taxRatePercent: isGst ? '18' : '0',
       },
     ]);
+    if (errors.items) {
+      setErrors((prev) => ({ ...prev, items: undefined }));
+    }
   };
 
   const updateItem = (index: number, field: keyof LineItemRow, val: string) => {
@@ -81,6 +91,9 @@ export default function CreateInvoiceScreen() {
       copy[index] = { ...copy[index]!, [field]: val };
       return copy;
     });
+    if (errors.items) {
+      setErrors((prev) => ({ ...prev, items: undefined }));
+    }
   };
 
   const removeItem = (index: number) => {
@@ -98,19 +111,21 @@ export default function CreateInvoiceScreen() {
   const computedTotals = computeInvoiceTotals(lineInputs);
 
   const handleSave = async () => {
-    if (!customerName.trim()) {
-      Alert.alert(t('common.error'), 'Customer name is required.');
-      return;
-    }
+    const validation = validateInvoiceForm({
+      customerName,
+      customerPhone,
+      items,
+      grandTotalMinor: computedTotals.grandTotalMinor,
+    });
 
-    if (computedTotals.grandTotalMinor <= 0) {
-      Alert.alert(t('common.error'), 'Please enter valid line item amounts.');
+    if (!validation.valid) {
+      setErrors(validation.errors);
       return;
     }
 
     setSaving(true);
     try {
-      const invoiceId = crypto.randomUUID();
+      const invoiceId = generateUUID();
       const invoiceNumber = `${business?.invoicePrefix || 'INV-'}${Date.now().toString().slice(-4)}`;
       const now = new Date().toISOString();
       const todayDate = now.slice(0, 10);
@@ -121,7 +136,7 @@ export default function CreateInvoiceScreen() {
         invoiceNumber,
         customerId: selectedCustomerId,
         customerName: customerName.trim(),
-        customerPhone: customerPhone.trim() || null,
+        customerPhone: validation.normalizedPhone,
         customerAddress: null,
         customerGstin: null,
         invoiceDate: todayDate,
@@ -157,10 +172,9 @@ export default function CreateInvoiceScreen() {
       };
 
       await saveLocalInvoice(invoice, postToLedger);
-      Alert.alert(t('common.success'), `Bill #${invoiceNumber} created!`);
       router.back();
     } catch {
-      Alert.alert(t('common.error'), 'Failed to create invoice.');
+      setErrors((prev) => ({ ...prev, form: 'Failed to create invoice. Please try again.' }));
     } finally {
       setSaving(false);
     }
@@ -168,32 +182,46 @@ export default function CreateInvoiceScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + spacing.sm }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backText}>← {t('common.back')}</Text>
         </TouchableOpacity>
         <Text style={styles.title}>{t('invoices.createInvoice')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.xl },
+        ]}
+      >
         {/* Customer Information Card */}
         <Card>
           <Text style={styles.sectionHeader}>{t('invoices.customer')}</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Customer Name *"
-            placeholderTextColor={colors.textSecondary}
+          <Input
+            label="Customer Name"
+            required
+            placeholder="e.g. Balaji Hardware"
             value={customerName}
-            onChangeText={setCustomerName}
+            onChangeText={(val) => {
+              setCustomerName(val);
+              if (errors.customerName) setErrors((prev) => ({ ...prev, customerName: undefined }));
+            }}
+            error={errors.customerName}
           />
 
-          <TextInput
-            style={styles.input}
-            placeholder="Customer Phone (Optional)"
-            placeholderTextColor={colors.textSecondary}
+          <Input
+            label="Customer Phone (Optional)"
+            placeholder="10-digit mobile number"
             keyboardType="phone-pad"
             value={customerPhone}
-            onChangeText={setCustomerPhone}
+            onChangeText={(val) => {
+              setCustomerPhone(val);
+              if (errors.customerPhone)
+                setErrors((prev) => ({ ...prev, customerPhone: undefined }));
+            }}
+            error={errors.customerPhone}
+            helperText="Format: 9876543210 or +91 98765 43210"
           />
 
           {/* Quick Picker from existing customers */}
@@ -248,34 +276,39 @@ export default function CreateInvoiceScreen() {
             </TouchableOpacity>
           </View>
 
+          {errors.items ? <Text style={styles.itemErrorText}>{errors.items}</Text> : null}
+
           {items.map((item, idx) => (
             <View key={item.id} style={styles.itemRow}>
               <View style={{ flex: 2, marginRight: spacing.sm }}>
-                <TextInput
-                  style={styles.input}
+                <Input
                   placeholder={t('invoices.itemName')}
                   value={item.description}
                   onChangeText={(val) => updateItem(idx, 'description', val)}
+                  containerStyle={{ marginBottom: 0 }}
+                  clearable={false}
                 />
               </View>
 
               <View style={{ flex: 1, marginRight: spacing.sm }}>
-                <TextInput
-                  style={styles.input}
+                <Input
                   placeholder="Qty"
                   keyboardType="numeric"
                   value={item.quantity}
                   onChangeText={(val) => updateItem(idx, 'quantity', val)}
+                  containerStyle={{ marginBottom: 0 }}
+                  clearable={false}
                 />
               </View>
 
               <View style={{ flex: 1.5 }}>
-                <TextInput
-                  style={styles.input}
+                <Input
                   placeholder="Price ₹"
                   keyboardType="decimal-pad"
                   value={item.unitPrice}
                   onChangeText={(val) => updateItem(idx, 'unitPrice', val)}
+                  containerStyle={{ marginBottom: 0 }}
+                  clearable={false}
                 />
               </View>
 
@@ -306,6 +339,8 @@ export default function CreateInvoiceScreen() {
           </View>
         </Card>
 
+        {errors.form ? <Text style={styles.formErrorText}>{errors.form}</Text> : null}
+
         <Button
           title={t('invoices.createInvoice')}
           variant="brand"
@@ -325,7 +360,6 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl,
     paddingBottom: spacing.sm,
     backgroundColor: colors.bgPrimary,
     borderBottomWidth: 1,
@@ -348,16 +382,6 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     ...typography.headingSmall,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  input: {
-    backgroundColor: colors.bgSecondary,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    borderRadius: radii.md,
-    padding: spacing.sm,
-    fontSize: 14,
     color: colors.textPrimary,
     marginBottom: spacing.sm,
   },
@@ -406,6 +430,12 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
     fontWeight: '700',
   },
+  itemErrorText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    color: colors.statusDebit,
+    marginBottom: spacing.sm,
+  },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -416,7 +446,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   deleteText: {
-    color: colors.statusDebit,
+    color: colors.textSecondary,
     fontWeight: '700',
     fontSize: 16,
   },
@@ -449,5 +479,12 @@ const styles = StyleSheet.create({
   grandVal: {
     ...typography.amountMedium,
     color: colors.brandPrimary,
+  },
+  formErrorText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    color: colors.statusDebit,
+    textAlign: 'center',
+    marginTop: spacing.sm,
   },
 });

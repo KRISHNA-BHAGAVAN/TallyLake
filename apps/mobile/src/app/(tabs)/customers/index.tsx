@@ -20,15 +20,17 @@ import {
   Layers,
   Users,
 } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../auth/auth-context';
 import { getLocalCustomers } from '../../../db/local-queries';
 import { colors, radii, spacing, typography } from '../../../theme/tokens';
-import { formatINR } from '@tally-lake/core';
+import { formatINR, calculateParentConsolidatedSummary } from '@tally-lake/core';
 
 export default function CustomersScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { business } = useAuth();
+  const insets = useSafeAreaInsets();
   const businessId = business?.id || '00000000-0000-0000-0000-000000000001';
 
   const [customers, setCustomers] = useState<any[]>([]);
@@ -64,15 +66,11 @@ export default function CustomersScreen() {
     }));
   };
 
-  const filtered = customers.filter(
-    (c) =>
-      c.name.toLowerCase().includes(search.toLowerCase()) || (c.phone && c.phone.includes(search))
-  );
-
+  // 1. Map all sub-customers and parents from authoritative customers list
   const subCustomerMap = new Map<string, any[]>();
   const topLevelCustomers: any[] = [];
 
-  for (const c of filtered) {
+  for (const c of customers) {
     if (c.parentCustomerId) {
       const list = subCustomerMap.get(c.parentCustomerId) || [];
       list.push(c);
@@ -81,6 +79,21 @@ export default function CustomersScreen() {
       topLevelCustomers.push(c);
     }
   }
+
+  // 2. Hierarchical search filtering
+  const query = search.trim().toLowerCase();
+  const filteredTopLevel = topLevelCustomers.filter((parent) => {
+    if (!query) return true;
+    const parentMatches =
+      parent.name.toLowerCase().includes(query) || (parent.phone && parent.phone.includes(query));
+    if (parentMatches) return true;
+
+    // Check if any sub-customer of this parent matches
+    const children = subCustomerMap.get(parent.id) || [];
+    return children.some(
+      (sc: any) => sc.name.toLowerCase().includes(query) || (sc.phone && sc.phone.includes(query))
+    );
+  });
 
   const getInitials = (name: string) => {
     return name
@@ -95,7 +108,7 @@ export default function CustomersScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + 10 }]}>
         <Text style={styles.title}>{t('customers.title')}</Text>
         <TouchableOpacity
           style={styles.addBtn}
@@ -122,10 +135,10 @@ export default function CustomersScreen() {
       </View>
 
       <FlatList
-        data={topLevelCustomers}
+        data={filteredTopLevel}
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: 32 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
@@ -139,11 +152,25 @@ export default function CustomersScreen() {
         renderItem={({ item }) => {
           const subCustomers = subCustomerMap.get(item.id) || [];
           const isParent = subCustomers.length > 0;
-          const isExpanded = !!expandedParents[item.id];
+          const childMatches =
+            query.length > 0 &&
+            subCustomers.some(
+              (sc: any) =>
+                sc.name.toLowerCase().includes(query) || (sc.phone && sc.phone.includes(query))
+            );
+          const isExpanded =
+            expandedParents[item.id] !== undefined ? !!expandedParents[item.id] : childMatches;
 
-          let grossDueMinor = item.balance.netBalanceMinor > 0 ? item.balance.netBalanceMinor : 0;
-          subCustomers.forEach((sc) => {
-            if (sc.balance.netBalanceMinor > 0) grossDueMinor += sc.balance.netBalanceMinor;
+          const subCustBalances = subCustomers.map((sc: any) => ({
+            customerId: sc.id,
+            name: sc.name,
+            outstandingBalanceMinor: sc.balance.netBalanceMinor,
+          }));
+
+          const consolidatedSummary = calculateParentConsolidatedSummary({
+            parentOwnBalanceMinor: item.balance.netBalanceMinor,
+            subCustomers: subCustBalances,
+            unallocatedCreditsMinor: 0,
           });
 
           const isDue = item.balance.netBalanceMinor > 0;
@@ -152,7 +179,7 @@ export default function CustomersScreen() {
             ? colors.statusDebit
             : isAdvance
               ? colors.statusCredit
-              : '#64748B';
+              : colors.textMuted;
 
           return (
             <View style={styles.groupContainer}>
@@ -175,7 +202,7 @@ export default function CustomersScreen() {
                         <View style={styles.parentBadge}>
                           <Building2
                             size={11}
-                            color="#0052FF"
+                            color={colors.brandPrimary}
                             strokeWidth={2}
                             style={styles.badgeIcon}
                           />
@@ -185,7 +212,12 @@ export default function CustomersScreen() {
                     </View>
                     {item.phone && (
                       <View style={styles.phoneRow}>
-                        <Phone size={12} color="#64748B" strokeWidth={2} style={styles.phoneIcon} />
+                        <Phone
+                          size={12}
+                          color={colors.textSecondary}
+                          strokeWidth={2}
+                          style={styles.phoneIcon}
+                        />
                         <Text style={styles.customerPhone}>{item.phone}</Text>
                       </View>
                     )}
@@ -203,7 +235,7 @@ export default function CustomersScreen() {
                             ? colors.statusDebitSoft
                             : isAdvance
                               ? colors.statusCreditSoft
-                              : '#F1F5F9',
+                              : colors.bgSecondary,
                         },
                       ]}
                     >
@@ -226,9 +258,17 @@ export default function CustomersScreen() {
                     onPress={() => router.push(`/customers/${item.id}/consolidated`)}
                     style={styles.consolidatedLink}
                   >
-                    <Layers size={13} color="#0052FF" strokeWidth={2} style={styles.footerIcon} />
+                    <Layers
+                      size={13}
+                      color={colors.brandPrimary}
+                      strokeWidth={2}
+                      style={styles.footerIcon}
+                    />
                     <Text style={styles.consolidatedText}>
-                      Consolidated: {formatINR(grossDueMinor)}
+                      Consolidated Due:{' '}
+                      {formatINR(
+                        Math.max(0, consolidatedSummary.grossConsolidatedOutstandingMinor)
+                      )}
                     </Text>
                   </TouchableOpacity>
 
@@ -238,9 +278,9 @@ export default function CustomersScreen() {
                   >
                     <Text style={styles.expandText}>{isExpanded ? 'Hide' : 'Show'}</Text>
                     {isExpanded ? (
-                      <ChevronUp size={14} color="#0052FF" strokeWidth={2} />
+                      <ChevronUp size={14} color={colors.brandPrimary} strokeWidth={2} />
                     ) : (
-                      <ChevronDown size={14} color="#0052FF" strokeWidth={2} />
+                      <ChevronDown size={14} color={colors.brandPrimary} strokeWidth={2} />
                     )}
                   </TouchableOpacity>
                 </View>
@@ -302,51 +342,52 @@ export default function CustomersScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.bgCanvas,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 48,
     paddingBottom: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bgPrimary,
   },
   title: {
+    fontFamily: 'Segoe UI',
     fontSize: 22,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.textPrimary,
     letterSpacing: -0.3,
   },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0052FF',
+    backgroundColor: colors.brandPrimary,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 10,
+    borderRadius: radii.md,
   },
   addIcon: {
     marginRight: 6,
   },
   addBtnText: {
+    fontFamily: 'Segoe UI',
     fontSize: 13,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: colors.textInverse,
   },
   searchWrapper: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bgPrimary,
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: colors.borderLight,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 10,
+    backgroundColor: colors.bgSecondary,
+    borderRadius: radii.md,
     paddingHorizontal: 12,
     height: 42,
   },
@@ -355,8 +396,9 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    fontFamily: 'Segoe UI',
     fontSize: 14,
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   list: {
     padding: 16,
@@ -368,11 +410,11 @@ const styles = StyleSheet.create({
   customerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bgPrimary,
     padding: 14,
-    borderRadius: 14,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.borderSubtle,
   },
   parentCard: {
     borderBottomLeftRadius: 4,
@@ -381,19 +423,20 @@ const styles = StyleSheet.create({
   avatar: {
     width: 42,
     height: 42,
-    borderRadius: 12,
-    backgroundColor: '#EFF6FF',
+    borderRadius: radii.md,
+    backgroundColor: colors.brandSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
   },
   parentAvatar: {
-    backgroundColor: '#EEF2FF',
+    backgroundColor: colors.brandSoft,
   },
   avatarText: {
+    fontFamily: 'Segoe UI',
     fontSize: 14,
     fontWeight: '700',
-    color: '#0052FF',
+    color: colors.brandPrimary,
   },
   customerInfo: {
     flex: 1,
@@ -406,14 +449,15 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   customerName: {
+    fontFamily: 'Segoe UI',
     fontSize: 15,
     fontWeight: '600',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   parentBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: colors.brandSoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -422,9 +466,10 @@ const styles = StyleSheet.create({
     marginRight: 3,
   },
   parentBadgeText: {
-    fontSize: 10,
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
     fontWeight: '600',
-    color: '#0052FF',
+    color: colors.brandPrimary,
   },
   phoneRow: {
     flexDirection: 'row',
@@ -435,13 +480,15 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   customerPhone: {
+    fontFamily: 'Segoe UI',
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textSecondary,
   },
   balanceInfo: {
     alignItems: 'flex-end',
   },
   balanceAmount: {
+    fontFamily: 'Segoe UI',
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.3,
@@ -450,24 +497,25 @@ const styles = StyleSheet.create({
   statusPill: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: radii.xs,
   },
   balanceLabel: {
-    fontSize: 10,
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
     fontWeight: '600',
   },
   parentFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.bgCanvas,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderBottomLeftRadius: 12,
     borderBottomRightRadius: 12,
     borderWidth: 1,
     borderTopWidth: 0,
-    borderColor: '#E2E8F0',
+    borderColor: colors.borderSubtle,
   },
   consolidatedLink: {
     flexDirection: 'row',
@@ -477,9 +525,10 @@ const styles = StyleSheet.create({
     marginRight: 5,
   },
   consolidatedText: {
+    fontFamily: 'Segoe UI',
     fontSize: 12,
     fontWeight: '600',
-    color: '#0052FF',
+    color: colors.brandPrimary,
   },
   expandToggle: {
     flexDirection: 'row',
@@ -488,14 +537,15 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   expandText: {
+    fontFamily: 'Segoe UI',
     fontSize: 12,
     fontWeight: '600',
-    color: '#0052FF',
+    color: colors.brandPrimary,
   },
   subCustomerContainer: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.bgCanvas,
     borderLeftWidth: 2,
-    borderLeftColor: '#0052FF',
+    borderLeftColor: colors.brandPrimary,
     marginLeft: 18,
     paddingLeft: 12,
     marginTop: 4,
@@ -504,17 +554,17 @@ const styles = StyleSheet.create({
   subCustomerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bgPrimary,
     padding: 10,
-    borderRadius: 10,
+    borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.borderSubtle,
     marginBottom: 6,
   },
   subBranchLine: {
     width: 3,
     height: 16,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: colors.borderLight,
     borderRadius: 2,
     marginRight: 8,
   },
@@ -522,18 +572,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   subCustomerName: {
+    fontFamily: 'Segoe UI',
     fontSize: 13,
     fontWeight: '600',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   subCustomerPhone: {
-    fontSize: 11,
-    color: '#94A3B8',
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    color: colors.textMuted,
   },
   subBalanceInfo: {
     alignItems: 'flex-end',
   },
   subBalanceAmount: {
+    fontFamily: 'Segoe UI',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -546,14 +599,16 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   emptyTitle: {
+    fontFamily: 'Segoe UI',
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.textPrimary,
     marginBottom: 6,
   },
   emptySub: {
+    fontFamily: 'Segoe UI',
     fontSize: 13,
-    color: '#94A3B8',
+    color: colors.textMuted,
     textAlign: 'center',
     lineHeight: 18,
   },

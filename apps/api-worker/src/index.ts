@@ -10,17 +10,23 @@ import { paymentRoutes } from './routes/payment.routes';
 import { invoiceRoutes } from './routes/invoice.routes';
 import { inventoryRoutes } from './routes/inventory.routes';
 import { syncRoutes } from './routes/sync.routes';
+import { attachmentRoutes } from './routes/attachment.routes';
+import { CloudflareR2Storage, MemoryFileStorage } from './services/storage/file-storage';
 
 const app = new Hono<{ Bindings: Env; Variables: HonoVariables }>();
 
 // Enable CORS for mobile application clients
 app.use('*', cors());
 
-// Attach database & repositories to request context
+// Attach database, repositories & storage to request context
 app.use('*', async (c, next) => {
   const { db, repos } = getDatabase(c.env);
+  const storage = c.env.ATTACHMENTS_BUCKET
+    ? new CloudflareR2Storage(c.env.ATTACHMENTS_BUCKET)
+    : new MemoryFileStorage();
   c.set('db', db);
   c.set('repos', repos);
+  c.set('storage', storage);
   await next();
 });
 
@@ -43,6 +49,7 @@ app.route('/api/payments', paymentRoutes);
 app.route('/api/invoices', invoiceRoutes);
 app.route('/api/inventory', inventoryRoutes);
 app.route('/api/sync', syncRoutes);
+app.route('/api/attachments', attachmentRoutes);
 
 // Global Error Handler
 app.onError((err, c) => {

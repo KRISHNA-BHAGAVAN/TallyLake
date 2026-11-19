@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OpeningBalanceTypeSchema } from './customer';
 
 export const LedgerEntryTypeSchema = z.enum(['YOU_GAVE', 'YOU_GOT', 'OPENING_BALANCE', 'REVERSAL']);
 export type LedgerEntryType = z.infer<typeof LedgerEntryTypeSchema>;
@@ -11,6 +12,7 @@ export const LedgerEntrySchema = z.object({
   businessId: z.string().uuid(),
   customerId: z.string().uuid(),
   entryType: LedgerEntryTypeSchema,
+  openingBalanceType: OpeningBalanceTypeSchema.optional().nullable(),
   amountMinor: z.number().int().positive(), // in paise
   currency: z.string().default('INR'),
   occurredAt: z.string().datetime(),
@@ -33,6 +35,7 @@ export const CreateLedgerEntrySchema = z.object({
   businessId: z.string().uuid(),
   customerId: z.string().uuid(),
   entryType: LedgerEntryTypeSchema,
+  openingBalanceType: OpeningBalanceTypeSchema.optional().nullable(),
   amountMinor: z.number().int().positive(),
   currency: z.string().default('INR'),
   occurredAt: z.string().datetime(),

@@ -9,6 +9,7 @@ import { getLocalInvoices } from '../../../db/local-queries';
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { colors, radii, spacing, typography } from '../../../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatINR } from '@tally-lake/core';
 import { Invoice } from '@tally-lake/contracts';
 
@@ -16,6 +17,7 @@ export default function InvoiceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const { business } = useAuth();
   const businessId = business?.id || '00000000-0000-0000-0000-000000000001';
 
@@ -105,7 +107,7 @@ export default function InvoiceDetailScreen() {
 
   if (!invoice) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) }]}>
         <Text style={styles.loadingText}>{t('common.loading')}</Text>
       </View>
     );
@@ -113,14 +115,19 @@ export default function InvoiceDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + spacing.sm }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backText}>← {t('common.back')}</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Bill #{invoice.invoiceNumber}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.xl },
+        ]}
+      >
         <Card>
           <Text style={styles.customerName}>{invoice.customerName}</Text>
           {invoice.customerPhone && (
@@ -187,7 +194,6 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl,
     paddingBottom: spacing.sm,
     backgroundColor: colors.bgPrimary,
     borderBottomWidth: 1,

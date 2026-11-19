@@ -6,3 +6,4 @@ export * from './payment';
 export * from './invoice';
 export * from './inventory';
 export * from './sync';
+export * from './attachment';

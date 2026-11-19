@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { generateUUID } from '../utils/uuid';
 
 interface AuthContextType {
   isLoading: boolean;
@@ -34,7 +35,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         let devId = await SecureStore.getItemAsync('tally_device_id');
         if (!devId) {
-          devId = crypto.randomUUID();
+          devId = generateUUID();
           await SecureStore.setItemAsync('tally_device_id', devId);
         }
         setDeviceId(devId);

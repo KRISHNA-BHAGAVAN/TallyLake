@@ -4,10 +4,12 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../../components/Card';
 import { colors, radii, spacing, typography } from '../../../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function FaqScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const isTe = i18n.language === 'te';
 
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
@@ -128,14 +130,19 @@ export default function FaqScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + spacing.sm }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backText}>← {t('common.back')}</Text>
         </TouchableOpacity>
         <Text style={styles.title}>{t('more.faq')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.xl },
+        ]}
+      >
         {faqItems.map((item, idx) => {
           const isExpanded = expandedIndex === idx;
 
@@ -167,7 +174,6 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl,
     paddingBottom: spacing.sm,
     backgroundColor: colors.bgPrimary,
     borderBottomWidth: 1,

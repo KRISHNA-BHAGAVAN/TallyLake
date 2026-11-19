@@ -12,6 +12,7 @@ import {
   BookOpen,
   Receipt,
 } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/auth-context';
 import { getLocalDashboardMetrics } from '../../db/local-queries';
 import { SyncBadge } from '../../components/SyncBadge';
@@ -23,6 +24,7 @@ export default function DashboardScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { business } = useAuth();
+  const insets = useSafeAreaInsets();
 
   const businessId = business?.id || '00000000-0000-0000-0000-000000000001';
 
@@ -60,7 +62,7 @@ export default function DashboardScreen() {
   return (
     <View style={styles.container}>
       {/* Top Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + 10 }]}>
         <View style={styles.headerLeft}>
           <Text style={styles.businessName}>{business?.name || t('common.appName')}</Text>
           <View style={styles.bookPill}>
@@ -77,7 +79,7 @@ export default function DashboardScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 32 + insets.bottom }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
       >
@@ -85,24 +87,24 @@ export default function DashboardScreen() {
         <View style={styles.summaryRow}>
           <View style={[styles.summaryCard, styles.receivableCard]}>
             <View style={styles.cardHeader}>
-              <View style={[styles.iconBadge, { backgroundColor: colors.statusCreditSoft }]}>
-                <ArrowDownLeft size={16} color={colors.statusCredit} strokeWidth={2.5} />
+              <View style={[styles.iconBadge, { backgroundColor: colors.statusDebitSoft }]}>
+                <ArrowUpRight size={16} color={colors.statusDebit} strokeWidth={2.5} />
               </View>
               <Text style={styles.cardLabel}>{t('dashboard.totalReceivable')}</Text>
             </View>
-            <Text style={[styles.cardAmount, { color: colors.statusCredit }]}>
+            <Text style={[styles.cardAmount, { color: colors.statusDebit }]}>
               {formatINR(metrics.totalReceivableMinor)}
             </Text>
           </View>
 
           <View style={[styles.summaryCard, styles.payableCard]}>
             <View style={styles.cardHeader}>
-              <View style={[styles.iconBadge, { backgroundColor: colors.statusDebitSoft }]}>
-                <ArrowUpRight size={16} color={colors.statusDebit} strokeWidth={2.5} />
+              <View style={[styles.iconBadge, { backgroundColor: colors.statusCreditSoft }]}>
+                <ArrowDownLeft size={16} color={colors.statusCredit} strokeWidth={2.5} />
               </View>
               <Text style={styles.cardLabel}>{t('dashboard.totalPayable')}</Text>
             </View>
-            <Text style={[styles.cardAmount, { color: colors.statusDebit }]}>
+            <Text style={[styles.cardAmount, { color: colors.statusCredit }]}>
               {formatINR(metrics.totalPayableMinor)}
             </Text>
           </View>
@@ -233,7 +235,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 48,
     paddingBottom: 14,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
@@ -261,7 +262,8 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   bookText: {
-    fontSize: 11,
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
     fontWeight: '600',
     color: '#0052FF',
   },
@@ -284,11 +286,11 @@ const styles = StyleSheet.create({
   },
   receivableCard: {
     borderLeftWidth: 3,
-    borderLeftColor: '#16A34A',
+    borderLeftColor: colors.statusDebit,
   },
   payableCard: {
     borderLeftWidth: 3,
-    borderLeftColor: '#DC2626',
+    borderLeftColor: colors.statusCredit,
   },
   cardHeader: {
     flexDirection: 'row',

@@ -5,7 +5,7 @@
   "description": "Tally Lake - Offline-first digital ledger & business manager for Android",
   "scripts": {
     "dev:worker": "pnpm --filter @tally-lake/api-worker dev",
-    "deploy:worker": "pnpm --filter @tally-lake/api-worker deploy",
+    "deploy:worker": "pnpm --filter @tally-lake/api-worker run deploy",
     "dev:mobile": "pnpm --filter @tally-lake/mobile start",
     "build:mobile": "pnpm --filter @tally-lake/mobile build:android",
     "update:mobile": "pnpm --filter @tally-lake/mobile update:preview",

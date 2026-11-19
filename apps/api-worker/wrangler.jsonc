@@ -15,6 +15,13 @@
       "id": "411e297c0de147a0bd027993d8788a73",
     },
   ],
+  "r2_buckets": [
+    {
+      "binding": "ATTACHMENTS_BUCKET",
+      "bucket_name": "tallylake-attachments",
+      "preview_bucket_name": "tallylake-attachments-preview",
+    },
+  ],
   "observability": {
     "enabled": true,
   },

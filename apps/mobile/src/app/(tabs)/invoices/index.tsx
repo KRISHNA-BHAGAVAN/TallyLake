@@ -7,6 +7,7 @@ import { getLocalInvoices } from '../../../db/local-queries';
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { colors, radii, spacing, typography } from '../../../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatINR } from '@tally-lake/core';
 import { Invoice } from '@tally-lake/contracts';
 
@@ -14,6 +15,7 @@ export default function InvoicesScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { business } = useAuth();
+  const insets = useSafeAreaInsets();
   const businessId = business?.id || '00000000-0000-0000-0000-000000000001';
 
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -41,7 +43,7 @@ export default function InvoicesScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + spacing.sm }]}>
         <Text style={styles.title}>{t('invoices.title')}</Text>
         <Button
           title={t('invoices.createInvoice')}
@@ -55,7 +57,7 @@ export default function InvoicesScreen() {
         data={invoices}
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: spacing.xxl + insets.bottom }]}
         renderItem={({ item }) => (
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.push(`/invoices/${item.id}`)}>
             <Card style={styles.invoiceCard}>
@@ -113,7 +115,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl,
     paddingBottom: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderSubtle,

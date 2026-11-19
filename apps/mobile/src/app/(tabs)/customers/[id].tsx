@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,11 +17,9 @@ import {
   MessageSquare,
   Mail,
   QrCode,
-  FileDown,
-  Layers,
   Building2,
-  ArrowUpRight,
-  ArrowDownLeft,
+  Paperclip,
+  X,
 } from 'lucide-react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -30,11 +28,13 @@ import { useAuth } from '../../../auth/auth-context';
 import {
   getLocalCustomerById,
   getLocalLedger,
+  getLocalCustomers,
   reverseLocalLedgerEntry,
 } from '../../../db/local-queries';
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
-import { colors, radii, spacing, typography } from '../../../theme/tokens';
+import { colors, radii, spacing } from '../../../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   calculateCustomerBalance,
   calculateRunningBalances,
@@ -46,17 +46,89 @@ import {
 } from '@tally-lake/core';
 import { Customer, LedgerEntry } from '@tally-lake/contracts';
 
+function formatDateGroup(dateStr: string): string {
+  const d = new Date(dateStr);
+  const now = new Date();
+  const dMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round(
+    (nowMidnight.getTime() - dMidnight.getTime()) / (1000 * 60 * 60 * 24)
+  );
+
+  const day = d.getDate();
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  const month = months[d.getMonth()];
+  const year = String(d.getFullYear()).slice(-2);
+  const dateFormatted = `${day} ${month} ${year}`;
+
+  if (diffDays === 0) {
+    return 'Today';
+  } else if (diffDays === 1) {
+    return 'Yesterday';
+  } else if (diffDays > 1) {
+    return `${dateFormatted} · ${diffDays} days ago`;
+  }
+  return dateFormatted;
+}
+
+function formatDateKey(dateStr: string): string {
+  const d = new Date(dateStr);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function formatEntryTime(dateStr: string): string {
+  const d = new Date(dateStr);
+  const day = d.getDate();
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  const month = months[d.getMonth()];
+  const year = String(d.getFullYear()).slice(-2);
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+  return `${day} ${month} ${year} · ${time}`;
+}
+
 export default function CustomerDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t, i18n } = useTranslation();
   const { business } = useAuth();
 
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [parentCustomer, setParentCustomer] = useState<Customer | null>(null);
+  const [subCustomers, setSubCustomers] = useState<Customer[]>([]);
+  const isParent = subCustomers.length > 0;
+  const isSubCustomer = !!customer?.parentCustomerId;
+
   const [entries, setEntries] = useState<any[]>([]);
   const [balance, setBalance] = useState<any>(null);
   const [qrModalVisible, setQrModalVisible] = useState(false);
+  const [settingsModalVisible, setSettingsModalVisible] = useState(false);
 
   const loadLedger = useCallback(async () => {
     if (!id) return;
@@ -67,17 +139,23 @@ export default function CustomerDetailScreen() {
       if (cust?.parentCustomerId) {
         const pCust = await getLocalCustomerById(cust.parentCustomerId);
         setParentCustomer(pCust);
+      } else {
+        setParentCustomer(null);
       }
+
+      const allCusts = await getLocalCustomers(business?.id || '');
+      const children = allCusts.filter((c: any) => c.parentCustomerId === id);
+      setSubCustomers(children);
 
       const rawEntries = await getLocalLedger(id);
       const bal = calculateCustomerBalance(rawEntries);
       const running = calculateRunningBalances(rawEntries);
       setBalance(bal);
-      setEntries(running.reverse()); // Show newest first in table
+      setEntries(running.reverse()); // Show newest first
     } catch (err) {
       console.error('Failed to load ledger:', err);
     }
-  }, [id]);
+  }, [id, business?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -85,7 +163,14 @@ export default function CustomerDetailScreen() {
     }, [loadLedger])
   );
 
-  // WhatsApp Reminder handoff
+  const handleCallCustomer = () => {
+    if (customer?.phone) {
+      Linking.openURL(`tel:${customer.phone}`);
+    } else {
+      Alert.alert(t('common.error'), 'Customer phone number is not available.');
+    }
+  };
+
   const handleWhatsAppReminder = async () => {
     if (!customer?.phone) {
       Alert.alert(t('common.error'), 'Customer phone number is not available.');
@@ -106,7 +191,6 @@ export default function CustomerDetailScreen() {
     }
   };
 
-  // SMS Reminder handoff
   const handleSmsReminder = async () => {
     if (!customer?.phone) {
       Alert.alert(t('common.error'), 'Customer phone number is not available.');
@@ -127,7 +211,6 @@ export default function CustomerDetailScreen() {
     }
   };
 
-  // Share PDF Statement
   const handleSharePdf = async () => {
     if (!customer) return;
 
@@ -136,15 +219,15 @@ export default function CustomerDetailScreen() {
         <head>
           <style>
             body { font-family: sans-serif; padding: 24px; color: #0A0B0D; }
-            h1 { color: #0052FF; margin-bottom: 4px; }
+            h1 { color: #0D52BA; margin-bottom: 4px; }
             .header { border-bottom: 2px solid #E5E7EB; padding-bottom: 12px; margin-bottom: 16px; }
             .meta { font-size: 14px; color: #5B616E; }
             table { width: 100%; border-collapse: collapse; margin-top: 16px; }
             th { background-color: #F3F4F6; text-align: left; padding: 8px; font-size: 12px; }
             td { border-bottom: 1px solid #E5E7EB; padding: 8px; font-size: 13px; }
             .amount { text-align: right; }
-            .debit { color: #D92D20; }
-            .credit { color: #008A4B; }
+            .debit { color: #B91C1C; }
+            .credit { color: #047857; }
             .total-row { font-weight: bold; background-color: #EEF3FF; }
           </style>
         </head>
@@ -191,34 +274,24 @@ export default function CustomerDetailScreen() {
     try {
       const { uri } = await Print.printToFileAsync({ html });
       await Sharing.shareAsync(uri);
-    } catch (err) {
+    } catch {
       Alert.alert(t('common.error'), 'Failed to generate PDF statement.');
     }
   };
 
-  // Reverse Entry Action
   const handleReverseEntry = (entry: LedgerEntry) => {
     if (entry.status === 'REVERSED') return;
-    if (Alert.prompt) {
-      Alert.prompt(t('ledger.reverse'), t('ledger.reversalReason'), async (reason) => {
-        if (reason) {
-          await reverseLocalLedgerEntry(entry.id, reason);
+    Alert.alert(t('ledger.reverse'), 'Are you sure you want to reverse this entry?', [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.confirm'),
+        style: 'destructive',
+        onPress: async () => {
+          await reverseLocalLedgerEntry(entry.id, 'User reversed');
           loadLedger();
-        }
-      });
-    } else {
-      Alert.alert(t('ledger.reverse'), 'Are you sure you want to reverse this entry?', [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('common.confirm'),
-          style: 'destructive',
-          onPress: async () => {
-            await reverseLocalLedgerEntry(entry.id, 'User reversed');
-            loadLedger();
-          },
         },
-      ]);
-    }
+      },
+    ]);
   };
 
   const upiUri = buildUpiUri({
@@ -230,58 +303,68 @@ export default function CustomerDetailScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Top Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
-          <ArrowLeft size={18} color="#0052FF" strokeWidth={2.2} style={{ marginRight: 4 }} />
-          <Text style={styles.backText}>{t('common.back')}</Text>
-        </TouchableOpacity>
-        <Text style={styles.customerName}>{customer?.name || 'Customer'}</Text>
-        {customer?.phone && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
-            <Phone size={12} color="#64748B" strokeWidth={2} style={{ marginRight: 4 }} />
-            <Text style={styles.customerPhone}>{customer.phone}</Text>
+      {/* 1. Deep Royal Blue Header */}
+      <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 16) + spacing.xs }]}>
+        <View style={styles.navRow}>
+          <View style={styles.navLeft}>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              style={styles.backButton}
+              activeOpacity={0.7}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <ArrowLeft size={22} color="#FFFFFF" strokeWidth={2.2} />
+            </TouchableOpacity>
+
+            <View style={styles.avatarCircle}>
+              <Text style={styles.avatarText}>
+                {customer?.name ? customer.name.charAt(0).toUpperCase() : 'C'}
+              </Text>
+            </View>
+
+            <View style={styles.customerMeta}>
+              <View style={styles.nameRow}>
+                <Text style={styles.customerTitle} numberOfLines={1}>
+                  {customer?.name || 'Customer'}
+                </Text>
+                <View style={styles.typeBadge}>
+                  <Text style={styles.typeBadgeText}>Customer</Text>
+                </View>
+              </View>
+              <TouchableOpacity onPress={() => setSettingsModalVisible(true)} activeOpacity={0.7}>
+                <Text style={styles.settingsLinkText}>View settings</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        )}
-      </View>
 
-      {/* Parent/Child status banner */}
-      {parentCustomer && (
-        <View style={styles.parentBanner}>
-          <Building2 size={13} color="#0052FF" strokeWidth={2} style={{ marginRight: 6 }} />
-          <Text style={styles.parentBannerText}>
-            Branch of: <Text style={{ fontWeight: '700' }}>{parentCustomer.name}</Text>
-          </Text>
+          <TouchableOpacity
+            onPress={handleCallCustomer}
+            style={styles.callButton}
+            activeOpacity={0.7}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Phone size={20} color="#FFFFFF" strokeWidth={2.2} />
+          </TouchableOpacity>
         </View>
-      )}
 
-      {/* Consolidated view quick link */}
-      <TouchableOpacity
-        onPress={() => router.push(`/customers/${id}/consolidated`)}
-        style={styles.consolidatedBanner}
-        activeOpacity={0.7}
-      >
-        <Layers size={14} color="#0052FF" strokeWidth={2} style={{ marginRight: 6 }} />
-        <Text style={styles.consolidatedBannerText}>
-          View Consolidated Balance & Parent Allocations →
-        </Text>
-      </TouchableOpacity>
-
-      {/* Balance Summary Card */}
-      <View style={styles.balanceBar}>
-        <View>
-          <Text style={styles.balanceLabel}>
-            {balance?.netBalanceMinor > 0 ? t('customers.netDue') : t('customers.advance')}
+        {/* Floating Balance Summary Card */}
+        <View style={styles.balanceSummaryCard}>
+          <Text style={styles.balanceSummaryLabel}>
+            {balance?.netBalanceMinor < 0
+              ? 'You will give'
+              : balance?.netBalanceMinor > 0
+                ? 'You will get'
+                : 'Settled up'}
           </Text>
           <Text
             style={[
-              styles.balanceValue,
+              styles.balanceSummaryAmount,
               {
                 color:
-                  balance?.netBalanceMinor > 0
-                    ? colors.statusDebit
-                    : balance?.netBalanceMinor < 0
-                      ? colors.statusCredit
+                  balance?.netBalanceMinor < 0
+                    ? colors.statusCredit
+                    : balance?.netBalanceMinor > 0
+                      ? colors.statusDebit
                       : colors.textSecondary,
               },
             ]}
@@ -289,98 +372,209 @@ export default function CustomerDetailScreen() {
             {formatINR(Math.abs(balance?.netBalanceMinor || 0))}
           </Text>
         </View>
-
-        <TouchableOpacity
-          onPress={() => router.push(`/customers/${id}/convert`)}
-          style={styles.convertBtn}
-          activeOpacity={0.7}
-        >
-          <Layers size={13} color="#475569" strokeWidth={2} style={{ marginRight: 4 }} />
-          <Text style={styles.convertText}>Hierarchy</Text>
-        </TouchableOpacity>
       </View>
 
-      {/* Quick Action Pills: WhatsApp, SMS, UPI QR, Share PDF */}
-      <View style={styles.actionsRow}>
+      {/* 2. Action Bar (Quick Tools: Report, Reminder, SMS) */}
+      <View style={styles.toolsBar}>
+        <TouchableOpacity style={styles.toolItem} onPress={handleSharePdf} activeOpacity={0.7}>
+          <View style={styles.pdfIconBadge}>
+            <Text style={styles.pdfIconText}>PDF</Text>
+          </View>
+          <Text style={styles.toolLabel}>Report</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity
+          style={styles.toolItem}
           onPress={handleWhatsAppReminder}
-          style={styles.actionPill}
           activeOpacity={0.7}
         >
-          <MessageSquare size={14} color="#16A34A" strokeWidth={2} style={{ marginRight: 5 }} />
-          <Text style={[styles.actionPillText, { color: '#16A34A' }]}>WhatsApp</Text>
+          <MessageSquare size={22} color="#64748B" strokeWidth={1.8} />
+          <Text style={styles.toolLabel}>Reminder</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleSmsReminder} style={styles.actionPill} activeOpacity={0.7}>
-          <Mail size={14} color="#0052FF" strokeWidth={2} style={{ marginRight: 5 }} />
-          <Text style={[styles.actionPillText, { color: '#0052FF' }]}>SMS</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => setQrModalVisible(true)}
-          style={styles.actionPill}
-          activeOpacity={0.7}
-        >
-          <QrCode size={14} color="#0F172A" strokeWidth={2} style={{ marginRight: 5 }} />
-          <Text style={styles.actionPillText}>UPI QR</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={handleSharePdf} style={styles.actionPill} activeOpacity={0.7}>
-          <FileDown size={14} color="#475569" strokeWidth={2} style={{ marginRight: 5 }} />
-          <Text style={styles.actionPillText}>{t('common.sharePdf')}</Text>
+
+        <TouchableOpacity style={styles.toolItem} onPress={handleSmsReminder} activeOpacity={0.7}>
+          <Mail size={22} color="#64748B" strokeWidth={1.8} />
+          <Text style={styles.toolLabel}>SMS</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Ledger Table */}
+      {/* Branch Banner if Applicable */}
+      {isSubCustomer && parentCustomer && (
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => router.push(`/customers/${parentCustomer.id}`)}
+          style={styles.parentBannerInteractive}
+        >
+          <Building2
+            size={14}
+            color={colors.brandPrimary}
+            strokeWidth={2}
+            style={{ marginRight: 6 }}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.parentBannerText}>
+              Branch Account of{' '}
+              <Text style={{ fontWeight: '700', color: colors.brandPrimary }}>
+                {parentCustomer.name}
+              </Text>
+            </Text>
+            <Text style={styles.parentBannerSubText}>Tap to view parent account →</Text>
+          </View>
+        </TouchableOpacity>
+      )}
+
+      {/* Parent Account Consolidated Summary Card if Applicable */}
+      {isParent && (
+        <Card style={styles.parentConsolidatedCard}>
+          <View style={styles.parentHeaderRow}>
+            <View style={styles.parentBadgeLarge}>
+              <Building2
+                size={14}
+                color={colors.brandPrimary}
+                strokeWidth={2}
+                style={{ marginRight: 4 }}
+              />
+              <Text style={styles.parentBadgeLargeText}>
+                Parent Account ({subCustomers.length} Branches)
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => router.push(`/customers/create?parentId=${id}`)}
+              style={styles.addBranchBtn}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.addBranchBtnText}>+ Add Branch</Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity
+            onPress={() => router.push(`/customers/${id}/consolidated`)}
+            style={styles.viewConsolidatedBtn}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.viewConsolidatedBtnText}>
+              View Consolidated Summary & Allocations →
+            </Text>
+          </TouchableOpacity>
+        </Card>
+      )}
+
+      {/* 3. Column Header Bar */}
+      <View style={styles.tableHeaderRow}>
+        <View style={styles.tableHeaderLeft}>
+          <Text style={styles.tableHeaderTextLeft}>ENTRIES</Text>
+        </View>
+        <View style={styles.tableHeaderRight}>
+          <View style={styles.tableHeaderCol}>
+            <Text style={styles.tableHeaderTextGave}>YOU GAVE</Text>
+          </View>
+          <View style={styles.tableHeaderCol}>
+            <Text style={styles.tableHeaderTextGot}>YOU GOT</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* 4. Double-Entry Transactions FlatList */}
       <FlatList
         data={entries}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
-        renderItem={({ item }) => {
+        contentContainerStyle={[styles.list, { paddingBottom: 100 + insets.bottom }]}
+        renderItem={({ item, index }) => {
           const isGave = item.entryType === 'YOU_GAVE';
           const isGot = item.entryType === 'YOU_GOT';
           const isReversed = item.status === 'REVERSED';
 
-          return (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onLongPress={() => handleReverseEntry(item)}
-              style={[styles.entryCard, isReversed && styles.reversedCard]}
-            >
-              <View style={styles.entryLeft}>
-                <Text style={styles.entryDate}>
-                  {new Date(item.occurredAt).toLocaleDateString()}{' '}
-                  {new Date(item.occurredAt).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </Text>
-                <Text style={styles.entryDesc}>{item.description || item.entryType}</Text>
-                {item.dueDate && <Text style={styles.entryDueDate}>📅 Due: {item.dueDate}</Text>}
-                {isReversed && (
-                  <Text style={styles.reversedBadge}>REVERSED ({item.reversalReason})</Text>
-                )}
-              </View>
+          const showDateGroup =
+            index === 0 ||
+            formatDateKey(item.occurredAt) !== formatDateKey(entries[index - 1].occurredAt);
 
-              <View style={styles.entryRight}>
-                <Text
-                  style={[
-                    styles.entryAmount,
-                    {
-                      color: isGave
-                        ? colors.statusDebit
-                        : isGot
-                          ? colors.statusCredit
-                          : colors.textPrimary,
-                      textDecorationLine: isReversed ? 'line-through' : 'none',
-                    },
-                  ]}
-                >
-                  {isGave ? '+ ' : isGot ? '- ' : ''}
-                  {formatINR(item.amountMinor)}
-                </Text>
-                <Text style={styles.runningBalText}>
-                  {t('ledger.runningBalance')} {formatINR(item.runningBalanceMinor)}
-                </Text>
-              </View>
-            </TouchableOpacity>
+          return (
+            <View key={item.id}>
+              {showDateGroup && (
+                <View style={styles.dateGroupContainer}>
+                  <Text style={styles.dateGroupText}>{formatDateGroup(item.occurredAt)}</Text>
+                </View>
+              )}
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onLongPress={() => handleReverseEntry(item)}
+                style={[styles.entryCard, isReversed && styles.reversedCard]}
+              >
+                {/* Left 54%: Date, Balance, Description */}
+                <View style={styles.entryLeft}>
+                  <Text style={styles.entryDateTime}>{formatEntryTime(item.occurredAt)}</Text>
+
+                  <View
+                    style={[
+                      styles.balBadge,
+                      {
+                        backgroundColor:
+                          item.runningBalanceMinor < 0
+                            ? colors.statusCreditSoft // statusCredit balance
+                            : item.runningBalanceMinor > 0
+                              ? colors.statusDebitSoft // statusDebit balance
+                              : '#F1F5F9',
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.balBadgeText,
+                        {
+                          color:
+                            item.runningBalanceMinor < 0
+                              ? colors.statusCredit
+                              : item.runningBalanceMinor > 0
+                                ? colors.statusDebit
+                                : colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      Bal. {formatINR(Math.abs(item.runningBalanceMinor))}
+                    </Text>
+                  </View>
+
+                  <View style={styles.descRow}>
+                    {item.description ? (
+                      <View style={styles.descTag}>
+                        <Text style={styles.descTagText} numberOfLines={1}>
+                          {item.description}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {item.attachmentUri ? <Paperclip size={12} color="#64748B" /> : null}
+                    {isReversed && (
+                      <Text style={styles.reversedBadge}>
+                        REVERSED ({item.reversalReason || 'Cancelled'})
+                      </Text>
+                    )}
+                  </View>
+                </View>
+
+                {/* Right 46%: YOU GAVE / YOU GOT Double Entry Columns */}
+                <View style={styles.entryRight}>
+                  {/* YOU GAVE column */}
+                  <View style={[styles.colCell, isGave && styles.gaveColCell]}>
+                    {isGave && (
+                      <Text style={[styles.amountGaveText, isReversed && styles.strikethroughText]}>
+                        {formatINR(item.amountMinor)}
+                      </Text>
+                    )}
+                  </View>
+
+                  <View style={styles.columnDivider} />
+
+                  {/* YOU GOT column */}
+                  <View style={[styles.colCell, isGot && styles.gotColCell]}>
+                    {isGot && (
+                      <Text style={[styles.amountGotText, isReversed && styles.strikethroughText]}>
+                        {formatINR(item.amountMinor)}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              </TouchableOpacity>
+            </View>
           );
         }}
         ListEmptyComponent={
@@ -390,26 +584,79 @@ export default function CustomerDetailScreen() {
         }
       />
 
-      {/* Fixed Bottom CTA Buttons: YOU GAVE / YOU GOT */}
-      <View style={styles.bottomBar}>
+      {/* 5. Fixed Bottom Double-Entry CTAs: YOU GAVE / YOU GOT */}
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
         <TouchableOpacity
           style={[styles.bottomBtn, { backgroundColor: colors.statusDebit }]}
-          activeOpacity={0.8}
+          activeOpacity={0.85}
           onPress={() => router.push(`/customers/${id}/transaction?type=YOU_GAVE`)}
         >
-          <ArrowUpRight size={18} color="#FFFFFF" strokeWidth={2.5} style={{ marginRight: 6 }} />
-          <Text style={styles.bottomBtnText}>{t('ledger.youGave')}</Text>
+          <Text style={styles.bottomBtnText}>YOU GAVE ₹</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.bottomBtn, { backgroundColor: colors.statusCredit }]}
-          activeOpacity={0.8}
+          activeOpacity={0.85}
           onPress={() => router.push(`/customers/${id}/transaction?type=YOU_GOT`)}
         >
-          <ArrowDownLeft size={18} color="#FFFFFF" strokeWidth={2.5} style={{ marginRight: 6 }} />
-          <Text style={styles.bottomBtnText}>{t('ledger.youGot')}</Text>
+          <Text style={styles.bottomBtnText}>YOU GOT ₹</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Customer Settings & Profile Modal */}
+      <Modal visible={settingsModalVisible} transparent animationType="slide">
+        <View style={styles.modalBg}>
+          <Card style={styles.settingsCard}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={styles.settingsModalTitle}>{customer?.name || 'Customer'}</Text>
+              <TouchableOpacity
+                onPress={() => setSettingsModalVisible(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <X size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.settingsItem}>
+              <Text style={styles.settingsItemLabel}>Phone Number</Text>
+              <Text style={styles.settingsItemValue}>{customer?.phone || 'Not provided'}</Text>
+            </View>
+
+            {customer?.address && (
+              <View style={styles.settingsItem}>
+                <Text style={styles.settingsItemLabel}>Address</Text>
+                <Text style={styles.settingsItemValue}>{customer.address}</Text>
+              </View>
+            )}
+
+            <View style={styles.settingsActions}>
+              <Button
+                title="Hierarchy & Branches"
+                variant="outline"
+                onPress={() => {
+                  setSettingsModalVisible(false);
+                  router.push(`/customers/${id}/convert`);
+                }}
+                style={{ marginBottom: spacing.sm }}
+              />
+              <Button
+                title="Show UPI QR Code"
+                variant="outline"
+                onPress={() => {
+                  setSettingsModalVisible(false);
+                  setQrModalVisible(true);
+                }}
+                style={{ marginBottom: spacing.sm }}
+              />
+              <Button
+                title={t('common.cancel')}
+                variant="secondary"
+                onPress={() => setSettingsModalVisible(false)}
+              />
+            </View>
+          </Card>
+        </View>
+      </Modal>
 
       {/* UPI QR Modal */}
       <Modal visible={qrModalVisible} transparent animationType="fade">
@@ -438,153 +685,378 @@ export default function CustomerDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bgPrimary,
+    backgroundColor: '#F8FAFC',
   },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.sm,
-    backgroundColor: colors.bgPrimary,
+  headerContainer: {
+    backgroundColor: '#0D52BA',
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
-  backBtn: {
-    marginBottom: spacing.xs,
+  navRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
   },
-  backText: {
-    ...typography.bodySmall,
-    color: colors.brandPrimary,
-    fontWeight: '600',
+  navLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
   },
-  customerName: {
-    ...typography.headingMedium,
-    color: colors.textPrimary,
+  backButton: {
+    marginRight: 10,
+    padding: 2,
   },
-  customerPhone: {
-    ...typography.caption,
-    color: colors.textSecondary,
+  avatarCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  avatarText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  customerMeta: {
+    flex: 1,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  customerTitle: {
+    fontFamily: 'Segoe UI',
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    maxWidth: '70%',
+  },
+  typeBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    marginLeft: 8,
+  },
+  typeBadgeText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  settingsLinkText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.85)',
     marginTop: 2,
   },
-  parentBanner: {
-    backgroundColor: colors.bgSecondary,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
+  callButton: {
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  balanceSummaryCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  balanceSummaryLabel: {
+    fontFamily: 'Segoe UI',
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  balanceSummaryAmount: {
+    fontFamily: 'Segoe UI',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  toolsBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  toolItem: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 70,
+  },
+  pdfIconBadge: {
+    width: 24,
+    height: 24,
+    borderWidth: 1.5,
+    borderColor: '#0D52BA',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pdfIconText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0D52BA',
+  },
+  toolLabel: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+    marginTop: 4,
+  },
+  parentBannerInteractive: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.brandSoft,
+    paddingHorizontal: 16,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderSubtle,
   },
   parentBannerText: {
-    ...typography.caption,
-    color: colors.textSecondary,
+    fontFamily: 'Segoe UI',
+    fontSize: 13,
+    color: colors.textPrimary,
   },
-  consolidatedBanner: {
-    backgroundColor: colors.brandSoft,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  consolidatedBannerText: {
-    ...typography.bodySmall,
+  parentBannerSubText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
     color: colors.brandPrimary,
-    fontWeight: '700',
+    marginTop: 2,
   },
-  balanceBar: {
+  parentConsolidatedCard: {
+    marginHorizontal: 16,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+    padding: spacing.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radii.md,
+  },
+  parentHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.bgSecondary,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
+    marginBottom: spacing.xs,
   },
-  balanceLabel: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  balanceValue: {
-    ...typography.amountLarge,
-  },
-  convertBtn: {
-    backgroundColor: colors.bgPrimary,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.md,
-  },
-  convertText: {
-    ...typography.caption,
-    fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  actionsRow: {
+  parentBadgeLarge: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  actionPill: {
-    backgroundColor: colors.bgSecondary,
+    alignItems: 'center',
+    backgroundColor: colors.brandSoft,
     paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.full,
+    paddingVertical: 3,
+    borderRadius: radii.xs,
   },
-  actionPillText: {
-    ...typography.caption,
+  parentBadgeLargeText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.brandPrimary,
+  },
+  addBranchBtn: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+  },
+  addBranchBtnText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
     fontWeight: '600',
-    color: colors.textPrimary,
+    color: colors.brandPrimary,
+  },
+  viewConsolidatedBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.brandPrimary,
+    paddingVertical: 10,
+    borderRadius: radii.sm,
+    marginTop: spacing.xs,
+  },
+  viewConsolidatedBtnText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  tableHeaderRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 6,
+    alignItems: 'center',
+  },
+  tableHeaderLeft: {
+    flex: 1,
+  },
+  tableHeaderTextLeft: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+    letterSpacing: 0.5,
+  },
+  tableHeaderRight: {
+    width: '46%',
+    flexDirection: 'row',
+  },
+  tableHeaderCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  tableHeaderTextGave: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.statusDebit,
+    letterSpacing: 0.5,
+    textAlign: 'center',
+  },
+  tableHeaderTextGot: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.statusCredit,
+    letterSpacing: 0.5,
+    textAlign: 'center',
+  },
+  dateGroupContainer: {
+    alignItems: 'center',
+    marginVertical: 8,
+  },
+  dateGroupText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
   },
   list: {
-    padding: spacing.lg,
+    paddingTop: 4,
     paddingBottom: 100,
   },
   entryCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    marginHorizontal: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-    backgroundColor: colors.bgPrimary,
+    overflow: 'hidden',
+    minHeight: 74,
   },
   reversedCard: {
     opacity: 0.5,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: '#F8FAFC',
   },
   entryLeft: {
     flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
   },
-  entryDate: {
-    ...typography.caption,
-    color: colors.textSecondary,
+  entryDateTime: {
+    fontFamily: 'Segoe UI',
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
   },
-  entryDesc: {
-    ...typography.bodyMedium,
-    fontWeight: '600',
-    color: colors.textPrimary,
-    marginTop: 2,
+  balBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginTop: 4,
   },
-  entryDueDate: {
-    ...typography.caption,
-    color: colors.statusDebit,
-    marginTop: 2,
+  balBadgeText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  descRow: {
+    marginTop: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  descTag: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    maxWidth: '85%',
+  },
+  descTagText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '500',
   },
   reversedBadge: {
-    ...typography.caption,
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
     color: colors.statusDebit,
     fontWeight: '700',
-    marginTop: 2,
+    marginLeft: 4,
   },
   entryRight: {
-    alignItems: 'flex-end',
+    width: '46%',
+    flexDirection: 'row',
+    borderLeftWidth: 1,
+    borderLeftColor: '#F1F5F9',
   },
-  entryAmount: {
-    ...typography.bodyLarge,
-    fontWeight: '800',
+  colCell: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    backgroundColor: '#FFFFFF',
   },
-  runningBalText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
+  gaveColCell: {
+    backgroundColor: colors.statusDebitSoft, // You Gave debit column
+  },
+  gotColCell: {
+    backgroundColor: colors.statusCreditSoft, // You Got credit column
+  },
+  columnDivider: {
+    width: 1,
+    backgroundColor: '#F1F5F9',
+  },
+  amountGaveText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.statusDebit,
+    textAlign: 'center',
+  },
+  amountGotText: {
+    fontFamily: 'Segoe UI',
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.statusCredit,
+    textAlign: 'center',
+  },
+  strikethroughText: {
+    textDecorationLine: 'line-through',
   },
   bottomBar: {
     position: 'absolute',
@@ -593,33 +1065,38 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: spacing.md,
+    paddingHorizontal: 16,
+    paddingTop: 10,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#E2E8F0',
     gap: 12,
   },
   bottomBtn: {
     flex: 1,
     height: 48,
-    borderRadius: 12,
-    flexDirection: 'row',
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bottomBtnText: {
-    fontSize: 15,
+    fontFamily: 'Segoe UI',
+    fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: 0.3,
+    letterSpacing: 0.5,
   },
   emptyCard: {
     alignItems: 'center',
     padding: spacing.xl,
+    marginHorizontal: 16,
+    marginTop: 20,
   },
   emptyText: {
-    ...typography.bodyMedium,
+    fontFamily: 'Segoe UI',
+    fontSize: 14,
     color: colors.textSecondary,
+    textAlign: 'center',
   },
   modalBg: {
     flex: 1,
@@ -628,19 +1105,62 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: spacing.xl,
   },
+  settingsCard: {
+    width: '90%',
+    padding: spacing.lg,
+    backgroundColor: '#FFFFFF',
+    borderRadius: radii.md,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    paddingBottom: 8,
+  },
+  settingsModalTitle: {
+    fontFamily: 'Segoe UI',
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  settingsItem: {
+    marginBottom: spacing.sm,
+  },
+  settingsItemLabel: {
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    color: '#64748B',
+  },
+  settingsItemValue: {
+    fontFamily: 'Segoe UI',
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginTop: 2,
+  },
+  settingsActions: {
+    marginTop: spacing.md,
+  },
   qrCard: {
     width: '90%',
     alignItems: 'center',
     padding: spacing.xl,
-    backgroundColor: colors.bgPrimary,
+    backgroundColor: '#FFFFFF',
+    borderRadius: radii.md,
   },
   qrTitle: {
-    ...typography.headingSmall,
-    color: colors.textPrimary,
+    fontFamily: 'Segoe UI',
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0F172A',
   },
   qrSubtitle: {
-    ...typography.bodyMedium,
-    color: colors.textSecondary,
+    fontFamily: 'Segoe UI',
+    fontSize: 14,
+    color: '#64748B',
     marginBottom: spacing.md,
   },
   qrCodeBox: {
@@ -648,16 +1168,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: '#E2E8F0',
     marginBottom: spacing.md,
   },
   qrAmount: {
-    ...typography.amountMedium,
-    color: colors.textPrimary,
+    fontFamily: 'Segoe UI',
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
   },
   qrUpiId: {
-    ...typography.caption,
-    color: colors.textSecondary,
+    fontFamily: 'Segoe UI',
+    fontSize: 12,
+    color: '#64748B',
     marginTop: 4,
   },
 });

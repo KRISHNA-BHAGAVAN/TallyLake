@@ -27,12 +27,28 @@ export function allocatePaymentOldestFirst(params: {
 }): AllocationResult {
   const { paymentAmountMinor, outstandingItems } = params;
 
-  // Filter only items with positive debt and sort oldest first
+  if (
+    typeof paymentAmountMinor !== 'number' ||
+    !Number.isFinite(paymentAmountMinor) ||
+    !Number.isInteger(paymentAmountMinor) ||
+    paymentAmountMinor < 0
+  ) {
+    throw new Error('Payment amount must be a non-negative integer.');
+  }
+
+  // Filter only items with positive debt and sort oldest first with deterministic tie-breaker
   const sortedItems = [...outstandingItems]
     .filter((item) => item.outstandingMinor > 0)
-    .sort(
-      (a, b) => new Date(a.dueOrOccurredDate).getTime() - new Date(b.dueOrOccurredDate).getTime()
-    );
+    .sort((a, b) => {
+      const timeA = new Date(a.dueOrOccurredDate).getTime();
+      const timeB = new Date(b.dueOrOccurredDate).getTime();
+      const safeTimeA = Number.isNaN(timeA) ? 0 : timeA;
+      const safeTimeB = Number.isNaN(timeB) ? 0 : timeB;
+      if (safeTimeA !== safeTimeB) {
+        return safeTimeA - safeTimeB;
+      }
+      return (a.id || '').localeCompare(b.id || '');
+    });
 
   let remainingPayment = paymentAmountMinor;
   const allocationsMap = new Map<string, number>();
@@ -55,6 +71,13 @@ export function allocatePaymentOldestFirst(params: {
 
   const totalAllocatedMinor = paymentAmountMinor - remainingPayment;
 
+  // Verify conservation invariant: totalAllocatedMinor + remainingUnallocatedMinor === paymentAmountMinor
+  if (totalAllocatedMinor + remainingPayment !== paymentAmountMinor) {
+    throw new Error(
+      'Conservation invariant violated: allocations and remaining sum must equal payment amount.'
+    );
+  }
+
   return {
     allocations,
     totalAllocatedMinor,
@@ -74,6 +97,29 @@ export function validateManualAllocations(params: {
   const { paymentAmountMinor, alreadyAllocatedMinor, newAllocations, subCustomerOutstandings } =
     params;
 
+  if (
+    typeof paymentAmountMinor !== 'number' ||
+    !Number.isFinite(paymentAmountMinor) ||
+    paymentAmountMinor < 0 ||
+    typeof alreadyAllocatedMinor !== 'number' ||
+    !Number.isFinite(alreadyAllocatedMinor) ||
+    alreadyAllocatedMinor < 0
+  ) {
+    return { valid: false, error: 'Payment and already allocated amounts must be non-negative.' };
+  }
+
+  // Validate that all new allocations are finite positive integers
+  for (const alloc of newAllocations) {
+    if (
+      typeof alloc.amountMinor !== 'number' ||
+      !Number.isFinite(alloc.amountMinor) ||
+      !Number.isInteger(alloc.amountMinor) ||
+      alloc.amountMinor <= 0
+    ) {
+      return { valid: false, error: 'Allocation amount must be greater than zero.' };
+    }
+  }
+
   const newlyAllocatingSum = newAllocations.reduce((sum, a) => sum + a.amountMinor, 0);
 
   if (alreadyAllocatedMinor + newlyAllocatingSum > paymentAmountMinor) {
@@ -83,12 +129,16 @@ export function validateManualAllocations(params: {
     };
   }
 
+  // Aggregate duplicate subCustomerId allocations before comparing against individual due limits
+  const aggregatedAllocations = new Map<string, number>();
   for (const alloc of newAllocations) {
-    if (alloc.amountMinor <= 0) {
-      return { valid: false, error: 'Allocation amount must be greater than zero.' };
-    }
-    const due = subCustomerOutstandings.get(alloc.subCustomerId) ?? 0;
-    if (alloc.amountMinor > due) {
+    const current = aggregatedAllocations.get(alloc.subCustomerId) ?? 0;
+    aggregatedAllocations.set(alloc.subCustomerId, current + alloc.amountMinor);
+  }
+
+  for (const [subCustomerId, totalAllocated] of aggregatedAllocations.entries()) {
+    const due = subCustomerOutstandings.get(subCustomerId) ?? 0;
+    if (totalAllocated > due) {
       return {
         valid: false,
         error: `Cannot allocate more than sub-customer outstanding balance of ₹${due / 100}.`,
