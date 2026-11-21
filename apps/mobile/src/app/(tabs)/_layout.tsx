@@ -13,6 +13,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.brandPrimary,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
@@ -41,6 +42,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: t('dashboard.title'),
+          tabBarLabel: t('tabs.home', 'Home'),
           tabBarIcon: ({ color, size }) => (
             <LayoutDashboard size={22} color={color} strokeWidth={2} />
           ),
@@ -50,6 +52,7 @@ export default function TabsLayout() {
         name="customers/index"
         options={{
           title: t('customers.title'),
+          tabBarLabel: t('tabs.parties', 'Parties'),
           tabBarIcon: ({ color, size }) => <Users size={22} color={color} strokeWidth={2} />,
         }}
       />
@@ -57,6 +60,7 @@ export default function TabsLayout() {
         name="invoices/index"
         options={{
           title: t('invoices.title'),
+          tabBarLabel: t('tabs.bills', 'Bills'),
           tabBarIcon: ({ color, size }) => <Receipt size={22} color={color} strokeWidth={2} />,
         }}
       />
@@ -64,6 +68,7 @@ export default function TabsLayout() {
         name="more/index"
         options={{
           title: t('more.title'),
+          tabBarLabel: t('tabs.more', 'More'),
           tabBarIcon: ({ color, size }) => <Menu size={22} color={color} strokeWidth={2} />,
         }}
       />
@@ -90,6 +95,14 @@ export default function TabsLayout() {
         options={{ href: null, tabBarStyle: { display: 'none' } }}
       />
       <Tabs.Screen
+        name="customers/[id]/address"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="customers/[id]/profile"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
         name="invoices/create"
         options={{ href: null, tabBarStyle: { display: 'none' } }}
       />
@@ -111,6 +124,28 @@ export default function TabsLayout() {
         options={{ href: null, tabBarStyle: { display: 'none' } }}
       />
       <Tabs.Screen name="more/reports" options={{ href: null, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen
+        name="suppliers/create"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="suppliers/[id]"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="suppliers/[id]/transaction"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="suppliers/[id]/profile"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen name="entries/[id]" options={{ href: null, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen
+        name="customers/[id]/sms-settings"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen name="settings/sms" options={{ href: null, tabBarStyle: { display: 'none' } }} />
     </Tabs>
   );
 }

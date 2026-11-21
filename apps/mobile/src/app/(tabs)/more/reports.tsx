@@ -19,9 +19,12 @@ import {
   getLocalCustomers,
   getLocalCashbookSummary,
   getLocalExpenseSummary,
+  getLocalCustomerById,
+  getLocalLedger,
 } from '../../../db/local-queries';
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
+import { ReportOptionsModal } from '../../../components/ReportOptionsModal';
 import { colors, radii, spacing, typography } from '../../../theme/tokens';
 import { formatINR } from '@tally-lake/core';
 
@@ -57,6 +60,21 @@ export default function ReportsScreen() {
     Array<{ id: string; name: string; phone: string | null; balanceMinor: number }>
   >([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
+  const [selectedEntries, setSelectedEntries] = useState<any[]>([]);
+  const [reportModalVisible, setReportModalVisible] = useState(false);
+
+  const handleOpenCustomerReport = async (customerId: string) => {
+    try {
+      const cust = await getLocalCustomerById(customerId);
+      const ledger = await getLocalLedger(customerId);
+      setSelectedCustomer(cust);
+      setSelectedEntries(ledger);
+      setReportModalVisible(true);
+    } catch (err) {
+      console.error('Failed to load customer report:', err);
+    }
+  };
 
   const loadReportData = useCallback(async () => {
     try {
@@ -246,19 +264,33 @@ export default function ReportsScreen() {
               </Card>
             ) : (
               topReceivables.map((d, index) => (
-                <Card key={d.id} style={styles.itemCard}>
-                  <View style={styles.itemRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.itemName}>
-                        {index + 1}. {d.name}
-                      </Text>
-                      {d.phone ? <Text style={styles.itemPhone}>{d.phone}</Text> : null}
+                <TouchableOpacity
+                  key={d.id}
+                  onPress={() => handleOpenCustomerReport(d.id)}
+                  activeOpacity={0.7}
+                  testID={`reports-customer-item-${d.id}`}
+                >
+                  <Card style={styles.itemCard}>
+                    <View style={styles.itemRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemName}>
+                          {index + 1}. {d.name}
+                        </Text>
+                        {d.phone ? <Text style={styles.itemPhone}>{d.phone}</Text> : null}
+                      </View>
+                      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                        <Text style={[styles.itemDueAmount, { color: colors.statusCredit }]}>
+                          {formatINR(d.balanceMinor)}
+                        </Text>
+                        <Text
+                          style={{ fontSize: 12, color: colors.brandPrimary, fontWeight: '600' }}
+                        >
+                          View Report &gt;
+                        </Text>
+                      </View>
                     </View>
-                    <Text style={[styles.itemDueAmount, { color: colors.statusCredit }]}>
-                      {formatINR(d.balanceMinor)}
-                    </Text>
-                  </View>
-                </Card>
+                  </Card>
+                </TouchableOpacity>
               ))
             )}
           </>
@@ -329,6 +361,17 @@ export default function ReportsScreen() {
           style={styles.shareBtn}
         />
       </ScrollView>
+
+      {/* Customer Report Options & Filters Modal */}
+      <ReportOptionsModal
+        visible={reportModalVisible}
+        onClose={() => setReportModalVisible(false)}
+        party={selectedCustomer}
+        partyType="CUSTOMER"
+        entries={selectedEntries}
+        businessName={business?.name || 'Sri Krishna Foods'}
+        businessPhone={business?.phone || '+91-9606800800'}
+      />
     </View>
   );
 }

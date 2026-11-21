@@ -82,6 +82,7 @@ export interface CustomerValidationResult {
   errors: Record<string, string>;
   normalizedPhone: string | null;
   openingBalancePaise: number;
+  openingBalanceMinor?: number;
 }
 
 export function validateCustomerForm(input: CustomerValidationInput): CustomerValidationResult {
@@ -121,6 +122,61 @@ export function validateCustomerForm(input: CustomerValidationInput): CustomerVa
     errors,
     normalizedPhone,
     openingBalancePaise,
+  };
+}
+
+export interface SupplierValidationInput {
+  name: string;
+  phone?: string;
+  openingBalance?: string;
+  gstin?: string;
+}
+
+export function validateSupplierForm(input: SupplierValidationInput): CustomerValidationResult {
+  const errors: Record<string, string> = {};
+  const trimmedName = input.name.trim();
+
+  if (!trimmedName) {
+    errors.name = 'Supplier name is required.';
+  } else if (trimmedName.length > 200) {
+    errors.name = 'Supplier name cannot exceed 200 characters.';
+  }
+
+  let normalizedPhone: string | null = null;
+  const trimmedPhone = input.phone?.trim();
+  if (trimmedPhone) {
+    const phoneResult = normalizeIndianPhoneNumber(trimmedPhone);
+    if (!phoneResult.valid) {
+      errors.phone = phoneResult.error || 'Please enter a valid 10-digit Indian mobile number.';
+    } else {
+      normalizedPhone = phoneResult.normalized ?? null;
+    }
+  }
+
+  let openingBalancePaise = 0;
+  const trimmedBalance = input.openingBalance?.trim();
+  if (trimmedBalance) {
+    const num = parseFloat(trimmedBalance);
+    if (isNaN(num) || num < 0 || !/^\d+(\.\d{1,2})?$/.test(trimmedBalance)) {
+      errors.openingBalance = 'Opening balance must be 0 or greater (up to 2 decimals).';
+    } else {
+      openingBalancePaise = rupeesToPaise(num);
+    }
+  }
+
+  if (input.gstin?.trim()) {
+    const cleanGstin = input.gstin.trim().toUpperCase();
+    if (cleanGstin.length !== 15 || !/^[0-9A-Z]{15}$/.test(cleanGstin)) {
+      errors.gstin = 'GSTIN must be a 15-character alphanumeric code.';
+    }
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    normalizedPhone,
+    openingBalancePaise,
+    openingBalanceMinor: openingBalancePaise,
   };
 }
 
@@ -365,5 +421,120 @@ export function validateAllocationInputs(
     allocationsToSave,
     totalAllocatingMinor,
     remainingUnallocatedMinor: availableMinor - totalAllocatingMinor,
+  };
+}
+
+export interface AddressValidationInput {
+  flatBuilding?: string;
+  buildingNumber?: string;
+  areaLocality: string;
+  pincode: string;
+  city: string;
+  state: string;
+  shippingSameAsBilling: boolean;
+  shippingFlatBuilding?: string;
+  shippingBuildingNumber?: string;
+  shippingAreaLocality?: string;
+  shippingPincode?: string;
+  shippingCity?: string;
+  shippingState?: string;
+}
+
+export interface AddressValidationResult {
+  valid: boolean;
+  errors: Record<string, string>;
+  compositeAddress: string;
+}
+
+export function validateAddressForm(input: AddressValidationInput): AddressValidationResult {
+  const errors: Record<string, string> = {};
+
+  const flat = (input.flatBuilding ?? input.buildingNumber ?? '').trim();
+  if (!flat) {
+    errors.flatBuilding = 'Flat / Building Number is required.';
+    errors.buildingNumber = 'Flat / Building Number is required.';
+  } else if (flat.length > 200) {
+    errors.flatBuilding = 'Flat / Building Number cannot exceed 200 characters.';
+    errors.buildingNumber = 'Flat / Building Number cannot exceed 200 characters.';
+  }
+
+  const area = input.areaLocality?.trim() || '';
+  if (!area) {
+    errors.areaLocality = 'Area / Locality is required.';
+  } else if (area.length > 200) {
+    errors.areaLocality = 'Area / Locality cannot exceed 200 characters.';
+  }
+
+  const pin = input.pincode?.trim() || '';
+  if (!pin) {
+    errors.pincode = 'Pincode is required.';
+  } else if (!/^[1-9]\d{5}$/.test(pin)) {
+    errors.pincode = 'Please enter a valid 6-digit Indian pincode.';
+  }
+
+  const c = input.city?.trim() || '';
+  if (!c) {
+    errors.city = 'City is required.';
+  } else if (c.length > 100) {
+    errors.city = 'City cannot exceed 100 characters.';
+  }
+
+  const st = input.state?.trim() || '';
+  if (!st) {
+    errors.state = 'State is required.';
+  } else if (st.length > 100) {
+    errors.state = 'State cannot exceed 100 characters.';
+  }
+
+  if (!input.shippingSameAsBilling) {
+    const shipFlat = (input.shippingFlatBuilding ?? input.shippingBuildingNumber ?? '').trim();
+    if (!shipFlat) {
+      errors.shippingFlatBuilding = 'Shipping Flat / Building Number is required.';
+      errors.shippingBuildingNumber = 'Shipping Flat / Building Number is required.';
+    } else if (shipFlat.length > 200) {
+      errors.shippingFlatBuilding = 'Shipping Flat / Building Number cannot exceed 200 characters.';
+      errors.shippingBuildingNumber =
+        'Shipping Flat / Building Number cannot exceed 200 characters.';
+    }
+
+    const shipArea = input.shippingAreaLocality?.trim() || '';
+    if (!shipArea) {
+      errors.shippingAreaLocality = 'Shipping Area / Locality is required.';
+    } else if (shipArea.length > 200) {
+      errors.shippingAreaLocality = 'Shipping Area / Locality cannot exceed 200 characters.';
+    }
+
+    const shipPin = input.shippingPincode?.trim() || '';
+    if (!shipPin) {
+      errors.shippingPincode = 'Shipping Pincode is required.';
+    } else if (!/^[1-9]\d{5}$/.test(shipPin)) {
+      errors.shippingPincode = 'Please enter a valid 6-digit Indian pincode.';
+    }
+
+    const shipCity = input.shippingCity?.trim() || '';
+    if (!shipCity) {
+      errors.shippingCity = 'Shipping City is required.';
+    } else if (shipCity.length > 100) {
+      errors.shippingCity = 'Shipping City cannot exceed 100 characters.';
+    }
+
+    const shipState = input.shippingState?.trim() || '';
+    if (!shipState) {
+      errors.shippingState = 'Shipping State is required.';
+    } else if (shipState.length > 100) {
+      errors.shippingState = 'Shipping State cannot exceed 100 characters.';
+    }
+  }
+
+  const compositeParts = [flat, area, c, st].filter(Boolean);
+  let compositeAddress = compositeParts.join(', ');
+  if (pin) {
+    compositeAddress = compositeAddress ? `${compositeAddress} - ${pin}` : pin;
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    compositeAddress,
   };
 }

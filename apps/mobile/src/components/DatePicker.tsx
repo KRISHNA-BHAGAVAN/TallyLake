@@ -23,6 +23,7 @@ interface DatePickerProps {
   error?: string;
   minDate?: string;
   maxDate?: string;
+  testID?: string;
 }
 
 const MONTH_NAMES = [
@@ -42,7 +43,7 @@ const MONTH_NAMES = [
 
 const DAYS_OF_WEEK = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
-export function DatePicker({ value, onChange, label, error }: DatePickerProps) {
+export function DatePicker({ value, onChange, label, error, testID }: DatePickerProps) {
   const [modalVisible, setModalVisible] = useState(false);
 
   // Parse initial date or default to today
@@ -120,6 +121,7 @@ export function DatePicker({ value, onChange, label, error }: DatePickerProps) {
       {label ? <Text style={styles.label}>{label}</Text> : null}
 
       <TouchableOpacity
+        testID={testID}
         style={[styles.button, error ? styles.buttonError : null]}
         onPress={handleOpen}
         activeOpacity={0.8}

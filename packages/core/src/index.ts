@@ -5,3 +5,6 @@ export * from './allocation';
 export * from './invoice';
 export * from './reminders';
 export * from './upi';
+export * from './conversion';
+export * from './calculator';
+export * from './report';

@@ -18,6 +18,12 @@
     "syncing": "Syncing...",
     "pendingSync": "Pending Sync"
   },
+  "tabs": {
+    "home": "Home",
+    "parties": "Parties",
+    "bills": "Bills",
+    "more": "More"
+  },
   "auth": {
     "welcome": "Welcome to Tally Lake",
     "subtitle": "Private, offline-first digital ledger for business",

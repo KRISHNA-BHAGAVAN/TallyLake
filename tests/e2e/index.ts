@@ -47,3 +47,34 @@ import './tier5-adversarial-ui-services.test';
 
 // Cloudflare R2 Object Storage & Offline Attachments Suite
 import './r2-attachments-storage.test';
+
+// Milestone M7: Suppliers & Dual-Party Ledger Engine Suite
+import './supplier-sqlite-storage.test';
+import './customer-supplier-conversion.test';
+import './m7-adversarial-challenge.test';
+
+// Milestone M8: Customer Profile, Address Form & Conversion Modal Suite
+import './m8-address-profile-sqlite.test';
+import './customer-profile-and-modal.test';
+import './m8-adversarial-challenge.test';
+
+// Milestone M9: Parties View, Dual Navigation & Inside Supplier Screen Suite
+import './m9-parties-and-inside-supplier.test';
+import './m9-adversarial-challenge.test';
+
+// Milestone M10: Calculator, Entry Details & Transaction Edit Suite
+import './m10-calculator-entry-details-edit.test';
+import './m10-adversarial-challenger-1.test';
+import './m10-adversarial-challenger-2.test';
+
+// Milestone M11: Report Options, PDF Generation & Free SIM SMS Reminders
+import './m11-report-pdf-sms.test';
+import './m11-adversarial-challenger.test';
+import './m11-adversarial-challenger-2.test';
+
+// Milestone M12: Final Verification & Comprehensive E2E Ledger Invariants
+import './m12-adversarial-challenger-1.test';
+import './m12-adversarial-challenger-2.test';
+
+// Hardware Telephony, Real Multi-SIM Detection & Direct SMS
+import './telephony-sim-sms.test';

@@ -31,7 +31,20 @@
         "backgroundColor": "#0052FF"
       },
       "package": "com.tallylake.app",
-      "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT", "READ_CONTACTS"]
+      "permissions": [
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT",
+        "READ_CONTACTS",
+        "WRITE_CONTACTS",
+        "READ_PHONE_STATE",
+        "READ_PHONE_NUMBERS",
+        "SEND_SMS",
+        "READ_SMS",
+        "RECEIVE_SMS",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -43,7 +56,22 @@
         {
           "contactsPermission": "Allow Tally Lake to access your contacts to easily add customers and business partners."
         }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Tally Lake to access photos to attach bills.",
+          "cameraPermission": "Allow Tally Lake to take photos of bills."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow Tally Lake to access storage for saving PDF reports.",
+          "savePhotosPermission": "Allow Tally Lake to save PDF reports and statements."
+        }
+      ],
+      "expo-document-picker"
     ],
     "scheme": "tallylake",
     "extra": {

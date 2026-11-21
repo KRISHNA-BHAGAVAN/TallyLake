@@ -32,6 +32,8 @@ const esbuildArgs = [
   '--external:expo-image-picker',
   '--external:expo-document-picker',
   '--external:expo-file-system',
+  '--external:expo-print',
+  '--external:expo-sharing',
   '--external:node:*',
   `--outfile=${bundleOut}`,
 ];

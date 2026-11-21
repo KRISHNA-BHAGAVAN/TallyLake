@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   FlatList,
+  Alert,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +25,8 @@ import {
   requestContactsPermission,
   getDeviceContacts,
   pickDeviceContact,
+  isContactsAvailable,
+  getDemoContacts,
   DeviceContact,
 } from '../../../services/contacts';
 import { validateCustomerForm } from '../../../utils/validation';
@@ -81,6 +84,11 @@ export default function CreateCustomerScreen() {
 
   const loadContacts = async () => {
     setLoadingContacts(true);
+    if (!isContactsAvailable()) {
+      setContactsPermissionDenied(false);
+      setLoadingContacts(false);
+      return;
+    }
     const granted = await requestContactsPermission();
     if (!granted) {
       setContactsPermissionDenied(true);
@@ -93,12 +101,27 @@ export default function CreateCustomerScreen() {
     setLoadingContacts(false);
   };
 
+  const handleLoadDemoContacts = () => {
+    setContacts(getDemoContacts());
+  };
+
   const handleSwitchToContacts = () => {
     setMode('contacts');
     loadContacts();
   };
 
   const handlePickSystemContact = async () => {
+    if (!isContactsAvailable()) {
+      Alert.alert(
+        'Development Build Needed',
+        'Device contacts requires a development build with expo-contacts compiled in. You can use Demo Contacts or Manual Entry below.',
+        [
+          { text: 'Load Demo Contacts', onPress: handleLoadDemoContacts },
+          { text: 'OK', style: 'cancel' },
+        ]
+      );
+      return;
+    }
     try {
       const contact = await pickDeviceContact();
       if (contact) {
@@ -171,6 +194,9 @@ export default function CreateCustomerScreen() {
         email: null,
         notes: notes.trim() || null,
         parentCustomerId,
+        shippingSameAsBilling: true,
+        smsLanguage: 'English',
+        smsEnabled: true,
         isArchived: false,
         createdAt: now,
         updatedAt: now,
@@ -253,6 +279,20 @@ export default function CreateCustomerScreen() {
               <ActivityIndicator color={colors.brandPrimary} size="large" />
               <Text style={styles.loadingText}>Loading device contacts...</Text>
             </View>
+          ) : !isContactsAvailable() && contacts.length === 0 ? (
+            <Card style={styles.centerCard}>
+              <Text style={styles.deniedTitle}>Development Build Needed</Text>
+              <Text style={styles.deniedDesc}>
+                Device contacts native module (expo-contacts) is not included in this development
+                APK build. A new EAS build is required to read hardware contacts.
+              </Text>
+              <Button
+                title="Load Demo Contacts"
+                onPress={handleLoadDemoContacts}
+                variant="brand"
+                style={{ marginTop: spacing.md }}
+              />
+            </Card>
           ) : contactsPermissionDenied ? (
             <Card style={styles.centerCard}>
               <Text style={styles.deniedTitle}>Contacts Permission Needed</Text>

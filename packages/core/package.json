@@ -7,7 +7,7 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "esbuild test/core.test.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/test.mjs && node --test dist/test.mjs"
+    "test": "esbuild test/core.test.ts --bundle --platform=node --format=esm --external:node:* --external:zod --outfile=dist/test.mjs && node --test dist/test.mjs"
   },
   "dependencies": {
     "@tally-lake/contracts": "workspace:*"

@@ -16,6 +16,46 @@ export function resetDbInstance(): void {
   dbInstance = null;
 }
 
+/**
+ * Safely add a column to an SQLite table idempotently without throwing duplicate column errors.
+ */
+async function safeAddColumn(
+  db: SQLite.SQLiteDatabase,
+  table: string,
+  column: string,
+  typeDef: string
+): Promise<void> {
+  try {
+    const rawCols = await db.getAllAsync<any>(`PRAGMA table_info(${table});`);
+    const existingCols = new Set(
+      rawCols.map((col) => {
+        if (!col) return '';
+        if (typeof col.name === 'string') return col.name.toLowerCase();
+        if (typeof col.NAME === 'string') return col.NAME.toLowerCase();
+        if (Array.isArray(col) && typeof col[1] === 'string') return col[1].toLowerCase();
+        const vals = Object.values(col);
+        if (vals.length > 1 && typeof vals[1] === 'string') return String(vals[1]).toLowerCase();
+        return '';
+      })
+    );
+
+    if (!existingCols.has(column.toLowerCase())) {
+      await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${typeDef};`);
+    }
+  } catch (err: any) {
+    const errMsg = String(err?.message || err).toLowerCase();
+    // Non-destructive: if column already exists or table doesn't exist, safely ignore
+    if (
+      errMsg.includes('duplicate column') ||
+      errMsg.includes('already exists') ||
+      errMsg.includes('no such table')
+    ) {
+      return;
+    }
+    throw err;
+  }
+}
+
 export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.execAsync(`
     PRAGMA journal_mode = WAL;
@@ -36,6 +76,17 @@ export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
       notes TEXT,
       parent_customer_id TEXT,
       opening_balance_type TEXT,
+      building_number TEXT,
+      area_locality TEXT,
+      pincode TEXT,
+      city TEXT,
+      state TEXT,
+      shipping_same_as_billing INTEGER DEFAULT 1,
+      shipping_address TEXT,
+      gstin TEXT,
+      photo_uri TEXT,
+      sms_language TEXT DEFAULT 'English',
+      sms_enabled INTEGER DEFAULT 1,
       is_archived INTEGER DEFAULT 0,
       version INTEGER DEFAULT 1,
       created_at TEXT NOT NULL,
@@ -218,22 +269,96 @@ export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS suppliers (
+      id TEXT PRIMARY KEY,
+      business_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      phone TEXT,
+      address TEXT,
+      email TEXT,
+      gstin TEXT,
+      notes TEXT,
+      opening_balance_minor INTEGER DEFAULT 0,
+      opening_balance_type TEXT DEFAULT 'YOU_GOT',
+      building_number TEXT,
+      area_locality TEXT,
+      pincode TEXT,
+      city TEXT,
+      state TEXT,
+      shipping_same_as_billing INTEGER DEFAULT 1,
+      shipping_address TEXT,
+      photo_uri TEXT,
+      sms_language TEXT DEFAULT 'English',
+      sms_enabled INTEGER DEFAULT 1,
+      is_archived INTEGER DEFAULT 0,
+      version INTEGER DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS supplier_ledger_entries (
+      id TEXT PRIMARY KEY,
+      business_id TEXT NOT NULL,
+      supplier_id TEXT NOT NULL,
+      entry_type TEXT NOT NULL,
+      opening_balance_type TEXT,
+      amount_minor INTEGER NOT NULL,
+      currency TEXT DEFAULT 'INR',
+      occurred_at TEXT NOT NULL,
+      transaction_date TEXT,
+      due_date TEXT,
+      description TEXT DEFAULT '',
+      payment_method TEXT,
+      reference TEXT,
+      attachment_uri TEXT,
+      attachments TEXT DEFAULT '[]',
+      status TEXT DEFAULT 'POSTED',
+      reversal_of_id TEXT,
+      reversal_reason TEXT,
+      created_by_user_id TEXT,
+      is_synced INTEGER DEFAULT 0,
+      version INTEGER DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // Non-destructive migrations for existing pre-v2 databases:
-  const ledgerColumns = await db.getAllAsync<{ name: string }>(
-    'PRAGMA table_info(ledger_entries);'
-  );
-  const hasLedgerOpeningBal = ledgerColumns.some((col) => col.name === 'opening_balance_type');
-  if (!hasLedgerOpeningBal) {
-    await db.execAsync('ALTER TABLE ledger_entries ADD COLUMN opening_balance_type TEXT;');
-  }
+  await safeAddColumn(db, 'ledger_entries', 'opening_balance_type', 'TEXT');
 
-  const customerColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(customers);');
-  const hasCustOpeningBal = customerColumns.some((col) => col.name === 'opening_balance_type');
-  if (!hasCustOpeningBal) {
-    await db.execAsync('ALTER TABLE customers ADD COLUMN opening_balance_type TEXT;');
-  }
+  await safeAddColumn(db, 'customers', 'opening_balance_type', 'TEXT');
+  await safeAddColumn(db, 'customers', 'parent_customer_id', 'TEXT');
+  await safeAddColumn(db, 'customers', 'building_number', 'TEXT');
+  await safeAddColumn(db, 'customers', 'area_locality', 'TEXT');
+  await safeAddColumn(db, 'customers', 'pincode', 'TEXT');
+  await safeAddColumn(db, 'customers', 'city', 'TEXT');
+  await safeAddColumn(db, 'customers', 'state', 'TEXT');
+  await safeAddColumn(db, 'customers', 'shipping_same_as_billing', 'INTEGER DEFAULT 1');
+  await safeAddColumn(db, 'customers', 'shipping_address', 'TEXT');
+  await safeAddColumn(db, 'customers', 'gstin', 'TEXT');
+  await safeAddColumn(db, 'customers', 'photo_uri', 'TEXT');
+  await safeAddColumn(db, 'customers', 'sms_language', "TEXT DEFAULT 'English'");
+  await safeAddColumn(db, 'customers', 'sms_enabled', 'INTEGER DEFAULT 1');
+
+  // Non-destructive column migrations for suppliers and supplier_ledger_entries:
+  await safeAddColumn(db, 'suppliers', 'gstin', 'TEXT');
+  await safeAddColumn(db, 'suppliers', 'opening_balance_minor', 'INTEGER DEFAULT 0');
+  await safeAddColumn(db, 'suppliers', 'opening_balance_type', "TEXT DEFAULT 'YOU_GOT'");
+  await safeAddColumn(db, 'suppliers', 'building_number', 'TEXT');
+  await safeAddColumn(db, 'suppliers', 'area_locality', 'TEXT');
+  await safeAddColumn(db, 'suppliers', 'pincode', 'TEXT');
+  await safeAddColumn(db, 'suppliers', 'city', 'TEXT');
+  await safeAddColumn(db, 'suppliers', 'state', 'TEXT');
+  await safeAddColumn(db, 'suppliers', 'shipping_same_as_billing', 'INTEGER DEFAULT 1');
+  await safeAddColumn(db, 'suppliers', 'shipping_address', 'TEXT');
+  await safeAddColumn(db, 'suppliers', 'photo_uri', 'TEXT');
+  await safeAddColumn(db, 'suppliers', 'sms_language', "TEXT DEFAULT 'English'");
+  await safeAddColumn(db, 'suppliers', 'sms_enabled', 'INTEGER DEFAULT 1');
+
+  await safeAddColumn(db, 'supplier_ledger_entries', 'transaction_date', 'TEXT');
+  await safeAddColumn(db, 'supplier_ledger_entries', 'attachments', "TEXT DEFAULT '[]'");
+  await safeAddColumn(db, 'supplier_ledger_entries', 'is_synced', 'INTEGER DEFAULT 0');
 
   // Secondary indexes for performance & fast lookups
   await db.execAsync(`
@@ -249,12 +374,18 @@ export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_sync_outbox_status ON sync_outbox(sync_status);
     CREATE INDEX IF NOT EXISTS idx_attachments_entity ON attachments(entity_id);
     CREATE INDEX IF NOT EXISTS idx_attachments_status ON attachments(status);
+
+    CREATE INDEX IF NOT EXISTS idx_suppliers_biz ON suppliers(business_id, is_archived);
+    CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supp_date ON supplier_ledger_entries(supplier_id, transaction_date);
+    CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supp_occurred ON supplier_ledger_entries(supplier_id, occurred_at);
+    CREATE INDEX IF NOT EXISTS idx_supplier_ledger_biz_date ON supplier_ledger_entries(business_id, transaction_date);
+    CREATE INDEX IF NOT EXISTS idx_supplier_ledger_synced ON supplier_ledger_entries(is_synced);
   `);
 
-  // Version tracking: ensure user_version is bumped to 2
+  // Version tracking: ensure user_version is bumped to 4 for Milestone M8
   const versionRow = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;');
-  if ((versionRow?.user_version ?? 0) < 2) {
-    await db.execAsync('PRAGMA user_version = 2;');
+  if ((versionRow?.user_version ?? 0) < 4) {
+    await db.execAsync('PRAGMA user_version = 4;');
   }
 }
 

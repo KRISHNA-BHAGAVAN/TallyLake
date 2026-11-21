@@ -33,6 +33,7 @@ import {
 } from '../../../db/local-queries';
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
+import { ReportOptionsModal } from '../../../components/ReportOptionsModal';
 import { colors, radii, spacing } from '../../../theme/tokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -129,6 +130,7 @@ export default function CustomerDetailScreen() {
   const [balance, setBalance] = useState<any>(null);
   const [qrModalVisible, setQrModalVisible] = useState(false);
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
+  const [reportModalVisible, setReportModalVisible] = useState(false);
 
   const loadLedger = useCallback(async () => {
     if (!id) return;
@@ -331,7 +333,10 @@ export default function CustomerDetailScreen() {
                   <Text style={styles.typeBadgeText}>Customer</Text>
                 </View>
               </View>
-              <TouchableOpacity onPress={() => setSettingsModalVisible(true)} activeOpacity={0.7}>
+              <TouchableOpacity
+                onPress={() => router.push(`/customers/${id}/profile`)}
+                activeOpacity={0.7}
+              >
                 <Text style={styles.settingsLinkText}>View settings</Text>
               </TouchableOpacity>
             </View>
@@ -376,7 +381,12 @@ export default function CustomerDetailScreen() {
 
       {/* 2. Action Bar (Quick Tools: Report, Reminder, SMS) */}
       <View style={styles.toolsBar}>
-        <TouchableOpacity style={styles.toolItem} onPress={handleSharePdf} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.toolItem}
+          onPress={() => setReportModalVisible(true)}
+          activeOpacity={0.7}
+          testID="customer-report-btn"
+        >
           <View style={styles.pdfIconBadge}>
             <Text style={styles.pdfIconText}>PDF</Text>
           </View>
@@ -497,8 +507,12 @@ export default function CustomerDetailScreen() {
 
               <TouchableOpacity
                 activeOpacity={0.8}
+                onPress={() =>
+                  router.push(`/(tabs)/entries/${item.id}?partyType=CUSTOMER&partyId=${id}`)
+                }
                 onLongPress={() => handleReverseEntry(item)}
                 style={[styles.entryCard, isReversed && styles.reversedCard]}
+                testID={`customer-entry-row-${item.id}`}
               >
                 {/* Left 54%: Date, Balance, Description */}
                 <View style={styles.entryLeft}>
@@ -678,6 +692,17 @@ export default function CustomerDetailScreen() {
           </Card>
         </View>
       </Modal>
+
+      {/* Report Options & Filters Modal */}
+      <ReportOptionsModal
+        visible={reportModalVisible}
+        onClose={() => setReportModalVisible(false)}
+        party={customer}
+        partyType="CUSTOMER"
+        entries={entries}
+        businessName={business?.name || 'Sri Krishna Foods'}
+        businessPhone={business?.phone || '+91-9606800800'}
+      />
     </View>
   );
 }
