@@ -25,6 +25,7 @@ import { SimSelectorModal } from '../../../components/SimSelectorModal';
 import {
   getSmsSettings,
   saveSmsSettings,
+  syncDeviceSimCards,
   SmsSettings,
   DEFAULT_SMS_SETTINGS,
 } from '../../../services/sms';
@@ -52,7 +53,8 @@ export default function GlobalSmsSettingsScreen() {
   const loadSettings = useCallback(async () => {
     setLoading(true);
     try {
-      const s = await getSmsSettings();
+      const synced = await syncDeviceSimCards();
+      const s = synced || (await getSmsSettings());
       setSettings(s);
       setSelectedLanguage(s.defaultLanguage || 'English');
     } catch (err) {
