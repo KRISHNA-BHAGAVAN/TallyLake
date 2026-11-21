@@ -11,8 +11,10 @@ import {
 import {
   getSmsSettings,
   saveSmsSettings,
+  syncDeviceSimCards,
   dispatchTransactionSms,
   resetMockSmsService,
+  DEFAULT_SMS_SETTINGS,
 } from '../../apps/mobile/src/services/sms';
 import { getDemoContacts } from '../../apps/mobile/src/services/contacts';
 import { resetTestDb } from '../adapters/sqlite-test-adapter';
@@ -131,6 +133,72 @@ describe('Telephony, Multi-SIM Detection & Direct SMS Service', () => {
         assert.ok(d.name, 'Demo contact must have name');
         assert.ok(d.phoneNumber?.startsWith('+91'), 'Demo contact number must be Indian (+91)');
       }
+    });
+  });
+
+  describe('4. Hardware SIM Detection & Single-SIM Sync Invariants', () => {
+    it('DEFAULT_SMS_SETTINGS uses neutral names without mock brands', () => {
+      assert.equal(DEFAULT_SMS_SETTINGS.sim1Carrier, 'SIM 1');
+      assert.equal(DEFAULT_SMS_SETTINGS.sim2Carrier, 'SIM 2');
+    });
+
+    it('syncDeviceSimCards auto-detects single-SIM: activates Slot 1, marks Slot 2 as No SIM Card, pins preferred slot 1', async () => {
+      // Simulate real user phone: only 1 SIM card present (e.g. Jio in slot 0)
+      setMockSimCards([
+        {
+          slotIndex: 0,
+          subscriptionId: 10,
+          carrierName: 'Jio 4G',
+          displayName: 'Jio',
+          countryIso: 'in',
+        },
+      ]);
+
+      const synced = await syncDeviceSimCards();
+      assert.ok(synced, 'Sync should succeed');
+      assert.equal(synced.sim1Carrier, 'Jio 4G');
+      assert.equal(synced.sim1SubId, 10);
+      assert.equal(synced.sim2Carrier, 'No SIM Card');
+      assert.equal(synced.preferredSimSlot, 1);
+      assert.equal(synced.preferredSubId, 10);
+
+      // Verify persistent in SQLite local_settings table
+      const retrieved = await getSmsSettings();
+      assert.equal(retrieved.sim1Carrier, 'Jio 4G');
+      assert.equal(retrieved.sim2Carrier, 'No SIM Card');
+      assert.equal(retrieved.preferredSimSlot, 1);
+    });
+
+    it('syncDeviceSimCards auto-detects dual-SIM: activates both slots', async () => {
+      setMockSimCards([
+        {
+          slotIndex: 0,
+          subscriptionId: 21,
+          carrierName: 'Jio 5G',
+          displayName: 'Jio',
+          countryIso: 'in',
+        },
+        {
+          slotIndex: 1,
+          subscriptionId: 22,
+          carrierName: 'Airtel 5G',
+          displayName: 'Airtel',
+          countryIso: 'in',
+        },
+      ]);
+
+      const synced = await syncDeviceSimCards();
+      assert.ok(synced, 'Sync should succeed');
+      assert.equal(synced.sim1Carrier, 'Jio 5G');
+      assert.equal(synced.sim1SubId, 21);
+      assert.equal(synced.sim2Carrier, 'Airtel 5G');
+      assert.equal(synced.sim2SubId, 22);
+    });
+
+    it('syncDeviceSimCards returns null when no SIM cards present', async () => {
+      setMockSimCards([]);
+      const synced = await syncDeviceSimCards();
+      assert.equal(synced, null);
     });
   });
 });

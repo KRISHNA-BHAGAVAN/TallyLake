@@ -42,6 +42,8 @@
         "READ_SMS",
         "RECEIVE_SMS",
         "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE"
       ]
@@ -51,6 +53,13 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-local-authentication",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Tally Lake to access camera for scanning bills, barcodes and QR codes.",
+          "microphonePermission": "Allow Tally Lake to access microphone for voice notes."
+        }
+      ],
       [
         "expo-contacts",
         {

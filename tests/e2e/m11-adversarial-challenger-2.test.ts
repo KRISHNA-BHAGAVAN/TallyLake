@@ -641,7 +641,7 @@ describe('Milestone M11 Adversarial Challenger 2: PDF Generator, SMS Service & S
       assert.equal(safe.defaultLanguage, 'English');
 
       // sim1Carrier falls back to DEFAULT_SMS_SETTINGS.sim1Carrier
-      assert.equal(safe.sim1Carrier, 'Sim 1 (JIO 4G)');
+      assert.equal(safe.sim1Carrier, DEFAULT_SMS_SETTINGS.sim1Carrier);
 
       // Test with preferredSimSlot = '99' or 'null'
       await db.runAsync(

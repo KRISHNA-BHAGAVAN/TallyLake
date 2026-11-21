@@ -27,8 +27,8 @@ export const DEFAULT_SMS_SETTINGS: SmsSettings = {
   preferredSimSlot: 1,
   defaultLanguage: 'English',
   autoPromptEnabled: true,
-  sim1Carrier: 'Sim 1 (JIO 4G)',
-  sim2Carrier: 'Sim 2 (Airtel 4G)',
+  sim1Carrier: 'SIM 1',
+  sim2Carrier: 'SIM 2',
 };
 
 type MockSmsDispatcher = (params: {
@@ -130,6 +130,68 @@ export async function saveSmsSettings(
       `INSERT INTO local_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
       [key, value]
     );
+  }
+}
+
+/**
+ * Detects real device SIMs and syncs them to local_settings if native telephony is available.
+ */
+export async function syncDeviceSimCards(
+  dbOrNull?: SQLite.SQLiteDatabase
+): Promise<SmsSettings | null> {
+  try {
+    const sims = await getActiveSimCards();
+    if (!sims || sims.length === 0) {
+      return null;
+    }
+    const current = await getSmsSettings(dbOrNull);
+    const patch: Partial<SmsSettings> = {};
+
+    const s1 = sims.find((s) => s.slotIndex === 0);
+    const s2 = sims.find((s) => s.slotIndex === 1);
+
+    if (s1 && !s2) {
+      // Single SIM device in slot 0
+      patch.sim1Carrier = s1.carrierName || s1.displayName || 'SIM 1';
+      patch.sim1SubId = s1.subscriptionId;
+      patch.sim2Carrier = 'No SIM Card';
+      patch.preferredSimSlot = 1;
+      patch.preferredSubId = s1.subscriptionId;
+    } else if (!s1 && s2) {
+      // Single SIM device in slot 1
+      patch.sim1Carrier = 'No SIM Card';
+      patch.sim2Carrier = s2.carrierName || s2.displayName || 'SIM 2';
+      patch.sim2SubId = s2.subscriptionId;
+      patch.preferredSimSlot = 2;
+      patch.preferredSubId = s2.subscriptionId;
+    } else if (s1 && s2) {
+      // Dual SIM device
+      patch.sim1Carrier = s1.carrierName || s1.displayName || 'SIM 1';
+      patch.sim1SubId = s1.subscriptionId;
+      patch.sim2Carrier = s2.carrierName || s2.displayName || 'SIM 2';
+      patch.sim2SubId = s2.subscriptionId;
+      if (current.preferredSimSlot === 2) {
+        patch.preferredSubId = s2.subscriptionId;
+      } else {
+        patch.preferredSubId = s1.subscriptionId;
+      }
+    } else if (sims.length === 1) {
+      // Single SIM device with non-standard slotIndex
+      patch.sim1Carrier = sims[0].carrierName || sims[0].displayName || 'SIM 1';
+      patch.sim1SubId = sims[0].subscriptionId;
+      patch.sim2Carrier = 'No SIM Card';
+      patch.preferredSimSlot = 1;
+      patch.preferredSubId = sims[0].subscriptionId;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      await saveSmsSettings(patch, dbOrNull);
+      return await getSmsSettings(dbOrNull);
+    }
+    return current;
+  } catch (err) {
+    console.warn('[sms] Failed to sync device SIM cards:', err);
+    return null;
   }
 }
 

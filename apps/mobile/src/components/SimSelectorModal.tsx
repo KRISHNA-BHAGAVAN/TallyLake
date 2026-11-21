@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, Smartphone, Check, RefreshCw } from 'lucide-react-native';
-import { colors, radii, spacing, typography, fontFamilies } from '../theme/tokens';
+import { X, Smartphone, Check, RefreshCw, AlertCircle } from 'lucide-react-native';
+import { colors, radii, spacing, fontFamilies } from '../theme/tokens';
 import {
   isTelephonyNativeAvailable,
   getActiveSimCards,
@@ -23,33 +23,30 @@ export function SimSelectorModal({
   visible,
   onClose,
   currentSimSlot,
-  sim1Label = 'Sim 1 (JIO 4G)',
-  sim2Label = 'Sim 2 (Airtel 4G)',
+  sim1Label = 'SIM 1',
+  sim2Label = 'SIM 2',
   onSelectSimSlot,
 }: SimSelectorModalProps) {
   const insets = useSafeAreaInsets();
   const [selectedSlot, setSelectedSlot] = useState<1 | 2>(currentSimSlot);
-  const [detectedSim1, setDetectedSim1] = useState<string | null>(null);
-  const [detectedSim2, setDetectedSim2] = useState<string | null>(null);
-  const [sim1SubId, setSim1SubId] = useState<number | undefined>(undefined);
-  const [sim2SubId, setSim2SubId] = useState<number | undefined>(undefined);
+  const [detectedSims, setDetectedSims] = useState<SimCardInfo[] | null>(null);
   const [isDetecting, setIsDetecting] = useState(false);
+  const isNative = isTelephonyNativeAvailable();
 
-  const querySimCards = async () => {
-    if (isTelephonyNativeAvailable()) {
+  const querySimCards = useCallback(async () => {
+    if (isNative) {
       setIsDetecting(true);
       try {
         const sims = await getActiveSimCards();
+        setDetectedSims(sims);
         if (sims && sims.length > 0) {
           const s1 = sims.find((s: SimCardInfo) => s.slotIndex === 0);
           const s2 = sims.find((s: SimCardInfo) => s.slotIndex === 1);
-          if (s1) {
-            setDetectedSim1(`Sim 1 (${s1.carrierName})`);
-            setSim1SubId(s1.subscriptionId);
-          }
-          if (s2) {
-            setDetectedSim2(`Sim 2 (${s2.carrierName})`);
-            setSim2SubId(s2.subscriptionId);
+          // If device has only 1 SIM inserted, auto-correct selection if pointing to empty slot
+          if (s1 && !s2 && selectedSlot === 2) {
+            setSelectedSlot(1);
+          } else if (!s1 && s2 && selectedSlot === 1) {
+            setSelectedSlot(2);
           }
         }
       } catch (err) {
@@ -58,14 +55,14 @@ export function SimSelectorModal({
         setIsDetecting(false);
       }
     }
-  };
+  }, [isNative, selectedSlot]);
 
   useEffect(() => {
     setSelectedSlot(currentSimSlot);
     if (visible) {
       querySimCards();
     }
-  }, [currentSimSlot, visible]);
+  }, [currentSimSlot, visible, querySimCards]);
 
   const handleRequestAndDetect = async () => {
     const granted = await requestTelephonyPermissions();
@@ -74,12 +71,56 @@ export function SimSelectorModal({
     }
   };
 
-  const activeSim1Label = detectedSim1 || sim1Label;
-  const activeSim2Label = detectedSim2 || sim2Label;
+  // Determine slot properties based on hardware detection or fallback
+  let slot1Title = sim1Label;
+  let slot1SubId: number | undefined;
+  let slot1Enabled = true;
+  let slot1Empty = false;
+
+  let slot2Title = sim2Label;
+  let slot2SubId: number | undefined;
+  let slot2Enabled = true;
+  let slot2Empty = false;
+
+  if (isNative && detectedSims !== null) {
+    if (detectedSims.length === 0) {
+      slot1Title = 'No SIM card detected';
+      slot1Enabled = false;
+      slot1Empty = true;
+      slot2Title = 'No SIM card detected';
+      slot2Enabled = false;
+      slot2Empty = true;
+    } else {
+      const s1 = detectedSims.find((s: SimCardInfo) => s.slotIndex === 0);
+      const s2 = detectedSims.find((s: SimCardInfo) => s.slotIndex === 1);
+
+      if (s1) {
+        slot1Title = `SIM 1: ${s1.carrierName || s1.displayName || 'Carrier'}`;
+        slot1SubId = s1.subscriptionId;
+        slot1Enabled = true;
+        slot1Empty = false;
+      } else {
+        slot1Title = 'Slot 1: No SIM inserted';
+        slot1Enabled = false;
+        slot1Empty = true;
+      }
+
+      if (s2) {
+        slot2Title = `SIM 2: ${s2.carrierName || s2.displayName || 'Carrier'}`;
+        slot2SubId = s2.subscriptionId;
+        slot2Enabled = true;
+        slot2Empty = false;
+      } else {
+        slot2Title = 'Slot 2: No SIM inserted';
+        slot2Enabled = false;
+        slot2Empty = true;
+      }
+    }
+  }
 
   const handleSave = () => {
-    const finalLabel = selectedSlot === 1 ? activeSim1Label : activeSim2Label;
-    const finalSubId = selectedSlot === 1 ? sim1SubId : sim2SubId;
+    const finalLabel = selectedSlot === 1 ? slot1Title : slot2Title;
+    const finalSubId = selectedSlot === 1 ? slot1SubId : slot2SubId;
     onSelectSimSlot(selectedSlot, finalLabel, finalSubId);
     onClose();
   };
@@ -109,52 +150,134 @@ export function SimSelectorModal({
             </TouchableOpacity>
           </View>
 
+          {/* Dev / Native Warning Banner when native module is missing from current APK */}
+          {!isNative && (
+            <View style={styles.devBanner} testID="sim-dev-banner">
+              <AlertCircle size={16} color="#D97706" style={{ marginTop: 2 }} />
+              <View style={styles.devBannerContent}>
+                <Text style={styles.devBannerTitle}>Physical Detection Requires New Build</Text>
+                <Text style={styles.devBannerDesc}>
+                  Your current APK doesn't have the telephony native module compiled yet. Run EAS
+                  build once to detect real device SIM slots.
+                </Text>
+              </View>
+            </View>
+          )}
+
           {/* SIM Options */}
           <View style={styles.optionsContainer}>
             {/* SIM 1 */}
             <TouchableOpacity
-              style={[styles.simCard, selectedSlot === 1 && styles.simCardSelected]}
-              onPress={() => setSelectedSlot(1)}
+              style={[
+                styles.simCard,
+                selectedSlot === 1 && styles.simCardSelected,
+                !slot1Enabled && styles.simCardDisabled,
+              ]}
+              onPress={() => {
+                if (slot1Enabled) setSelectedSlot(1);
+              }}
+              disabled={!slot1Enabled}
               activeOpacity={0.8}
               testID="sim-slot-1-card"
             >
               <View style={styles.simCardLeft}>
-                <View style={[styles.simIconWrap, selectedSlot === 1 && styles.simIconWrapActive]}>
+                <View
+                  style={[
+                    styles.simIconWrap,
+                    selectedSlot === 1 && styles.simIconWrapActive,
+                    !slot1Enabled && styles.simIconWrapDisabled,
+                  ]}
+                >
                   <Smartphone
                     size={20}
-                    color={selectedSlot === 1 ? colors.brandPrimary : colors.textSecondary}
+                    color={
+                      !slot1Enabled
+                        ? colors.textSecondary
+                        : selectedSlot === 1
+                          ? colors.brandPrimary
+                          : colors.textSecondary
+                    }
                   />
                 </View>
-                <Text style={[styles.simLabel, selectedSlot === 1 && styles.simLabelActive]}>
-                  {activeSim1Label}
-                </Text>
+                <View>
+                  <Text
+                    style={[
+                      styles.simLabel,
+                      selectedSlot === 1 && styles.simLabelActive,
+                      !slot1Enabled && styles.simLabelDisabled,
+                    ]}
+                  >
+                    {slot1Title}
+                  </Text>
+                  {slot1Empty && <Text style={styles.emptySlotSub}>Empty slot</Text>}
+                </View>
               </View>
-              <View style={[styles.radioCircle, selectedSlot === 1 && styles.radioCircleActive]}>
-                {selectedSlot === 1 && <Check size={14} color="#FFFFFF" strokeWidth={3} />}
-              </View>
+              {slot1Enabled ? (
+                <View style={[styles.radioCircle, selectedSlot === 1 && styles.radioCircleActive]}>
+                  {selectedSlot === 1 && <Check size={14} color="#FFFFFF" strokeWidth={3} />}
+                </View>
+              ) : (
+                <View style={styles.emptyBadge}>
+                  <Text style={styles.emptyBadgeText}>No SIM</Text>
+                </View>
+              )}
             </TouchableOpacity>
 
             {/* SIM 2 */}
             <TouchableOpacity
-              style={[styles.simCard, selectedSlot === 2 && styles.simCardSelected]}
-              onPress={() => setSelectedSlot(2)}
+              style={[
+                styles.simCard,
+                selectedSlot === 2 && styles.simCardSelected,
+                !slot2Enabled && styles.simCardDisabled,
+              ]}
+              onPress={() => {
+                if (slot2Enabled) setSelectedSlot(2);
+              }}
+              disabled={!slot2Enabled}
               activeOpacity={0.8}
               testID="sim-slot-2-card"
             >
               <View style={styles.simCardLeft}>
-                <View style={[styles.simIconWrap, selectedSlot === 2 && styles.simIconWrapActive]}>
+                <View
+                  style={[
+                    styles.simIconWrap,
+                    selectedSlot === 2 && styles.simIconWrapActive,
+                    !slot2Enabled && styles.simIconWrapDisabled,
+                  ]}
+                >
                   <Smartphone
                     size={20}
-                    color={selectedSlot === 2 ? colors.brandPrimary : colors.textSecondary}
+                    color={
+                      !slot2Enabled
+                        ? colors.textSecondary
+                        : selectedSlot === 2
+                          ? colors.brandPrimary
+                          : colors.textSecondary
+                    }
                   />
                 </View>
-                <Text style={[styles.simLabel, selectedSlot === 2 && styles.simLabelActive]}>
-                  {activeSim2Label}
-                </Text>
+                <View>
+                  <Text
+                    style={[
+                      styles.simLabel,
+                      selectedSlot === 2 && styles.simLabelActive,
+                      !slot2Enabled && styles.simLabelDisabled,
+                    ]}
+                  >
+                    {slot2Title}
+                  </Text>
+                  {slot2Empty && <Text style={styles.emptySlotSub}>Empty slot</Text>}
+                </View>
               </View>
-              <View style={[styles.radioCircle, selectedSlot === 2 && styles.radioCircleActive]}>
-                {selectedSlot === 2 && <Check size={14} color="#FFFFFF" strokeWidth={3} />}
-              </View>
+              {slot2Enabled ? (
+                <View style={[styles.radioCircle, selectedSlot === 2 && styles.radioCircleActive]}>
+                  {selectedSlot === 2 && <Check size={14} color="#FFFFFF" strokeWidth={3} />}
+                </View>
+              ) : (
+                <View style={styles.emptyBadge}>
+                  <Text style={styles.emptyBadgeText}>No SIM</Text>
+                </View>
+              )}
             </TouchableOpacity>
           </View>
 
@@ -172,8 +295,9 @@ export function SimSelectorModal({
 
           {/* Save Button */}
           <TouchableOpacity
-            style={styles.saveBtn}
+            style={[styles.saveBtn, !slot1Enabled && !slot2Enabled && styles.saveBtnDisabled]}
             onPress={handleSave}
+            disabled={!slot1Enabled && !slot2Enabled}
             activeOpacity={0.8}
             testID="sim-save-btn"
           >
@@ -209,6 +333,32 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: colors.textPrimary,
   },
+  devBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: '#FEF3C7',
+    borderColor: '#FDE68A',
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  devBannerContent: {
+    flex: 1,
+  },
+  devBannerTitle: {
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 12,
+    color: '#92400E',
+  },
+  devBannerDesc: {
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    color: '#B45309',
+    marginTop: 2,
+    lineHeight: 16,
+  },
   optionsContainer: {
     marginVertical: spacing.sm,
     gap: spacing.sm,
@@ -227,6 +377,11 @@ const styles = StyleSheet.create({
     borderColor: colors.brandPrimary,
     backgroundColor: colors.brandSoft,
   },
+  simCardDisabled: {
+    opacity: 0.55,
+    backgroundColor: colors.bgSecondary,
+    borderColor: colors.borderSubtle,
+  },
   simCardLeft: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -243,6 +398,9 @@ const styles = StyleSheet.create({
   simIconWrapActive: {
     backgroundColor: '#DBEAFE',
   },
+  simIconWrapDisabled: {
+    backgroundColor: colors.borderSubtle,
+  },
   simLabel: {
     fontFamily: fontFamilies.regular,
     fontSize: 15,
@@ -251,6 +409,15 @@ const styles = StyleSheet.create({
   simLabelActive: {
     fontFamily: fontFamilies.semiBold,
     color: colors.brandPrimary,
+  },
+  simLabelDisabled: {
+    color: colors.textSecondary,
+  },
+  emptySlotSub: {
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 1,
   },
   radioCircle: {
     width: 22,
@@ -265,6 +432,19 @@ const styles = StyleSheet.create({
     borderColor: colors.brandPrimary,
     backgroundColor: colors.brandPrimary,
   },
+  emptyBadge: {
+    backgroundColor: colors.bgSecondary,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  emptyBadgeText: {
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
   saveBtn: {
     marginTop: spacing.md,
     backgroundColor: colors.brandPrimary,
@@ -272,6 +452,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  saveBtnDisabled: {
+    opacity: 0.5,
   },
   saveBtnText: {
     fontFamily: fontFamilies.semiBold,
