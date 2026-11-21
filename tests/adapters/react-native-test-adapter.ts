@@ -28,9 +28,53 @@ export const ScrollView = 'ScrollView';
 export const FlatList = 'FlatList';
 export const TextInput = 'TextInput';
 export const KeyboardAvoidingView = 'KeyboardAvoidingView';
+export const Pressable = 'Pressable';
+export const Image = 'Image';
+export const ActivityIndicator = 'ActivityIndicator';
 
 export const Alert = {
   alert: () => {},
+  prompt: () => {},
+};
+
+export const Linking = {
+  canOpenURL: async (_url: string) => true,
+  openURL: async (_url: string) => true,
+  getInitialURL: async () => null,
+  addEventListener: () => ({ remove: () => {} }),
+};
+
+export const Share = {
+  share: async (content?: any, options?: any) => ({ action: 'sharedAction' }),
+};
+
+export const PermissionsAndroid = {
+  PERMISSIONS: {
+    READ_PHONE_STATE: 'android.permission.READ_PHONE_STATE',
+    SEND_SMS: 'android.permission.SEND_SMS',
+    READ_SMS: 'android.permission.READ_SMS',
+    READ_CONTACTS: 'android.permission.READ_CONTACTS',
+    WRITE_CONTACTS: 'android.permission.WRITE_CONTACTS',
+  },
+  RESULTS: {
+    GRANTED: 'granted',
+    DENIED: 'denied',
+    NEVER_ASK_AGAIN: 'never_ask_again',
+  },
+  request: async () => 'granted',
+  requestMultiple: async (perms: string[]) => {
+    const res: Record<string, string> = {};
+    for (const p of perms) {
+      res[p] = 'granted';
+    }
+    return res;
+  },
+  check: async () => true,
+};
+
+export const Vibration = {
+  vibrate: (_pattern?: any, _repeat?: boolean) => {},
+  cancel: () => {},
 };
 
 export const NativeModules = {};
@@ -50,12 +94,18 @@ export default {
   Text,
   TouchableOpacity,
   TouchableWithoutFeedback,
+  Pressable,
+  Image,
+  ActivityIndicator,
   Modal,
   ScrollView,
   FlatList,
   TextInput,
   KeyboardAvoidingView,
   Alert,
+  Linking,
+  Share,
+  Vibration,
   NativeModules,
   NativeEventEmitter,
 };

@@ -11,7 +11,11 @@ build/
 *.tsbuildinfo
 coverage/
 .turbo/
-android/
-ios/
+/android/
+apps/mobile/android/
+!**/modules/**/android/
+/ios/
+apps/mobile/ios/
+!**/modules/**/ios/
 .neon
 .agents/

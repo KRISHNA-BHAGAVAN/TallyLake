@@ -14,7 +14,8 @@ import { LocalAttachment } from '../db/local-queries';
 function getImagePicker(): typeof ImagePickerType | null {
   if (Platform.OS === 'web') return null;
   try {
-    if (typeof (global as any).nativeCallSyncHook !== 'undefined') {
+    const isNode = typeof process !== 'undefined' && Boolean(process.versions?.node);
+    if (!isNode) {
       const native = requireOptionalNativeModule('ExponentImagePicker');
       if (!native) return null;
     }
@@ -27,7 +28,8 @@ function getImagePicker(): typeof ImagePickerType | null {
 function getDocumentPicker(): typeof DocumentPickerType | null {
   if (Platform.OS === 'web') return null;
   try {
-    if (typeof (global as any).nativeCallSyncHook !== 'undefined') {
+    const isNode = typeof process !== 'undefined' && Boolean(process.versions?.node);
+    if (!isNode) {
       const native = requireOptionalNativeModule('ExpoDocumentPicker');
       if (!native) return null;
     }

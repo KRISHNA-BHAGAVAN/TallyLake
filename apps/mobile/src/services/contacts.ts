@@ -35,7 +35,8 @@ function getContactsModule(): typeof import('expo-contacts') | null {
     return null;
   }
   try {
-    if (typeof (global as any).nativeCallSyncHook !== 'undefined') {
+    const isNode = typeof process !== 'undefined' && Boolean(process.versions?.node);
+    if (!isNode) {
       const native = requireOptionalNativeModule('ExpoContacts');
       if (!native) {
         _contactsModule = null;
@@ -57,6 +58,45 @@ function getContactsModule(): typeof import('expo-contacts') | null {
  */
 export function isContactsAvailable(): boolean {
   return getContactsModule() !== null;
+}
+
+/**
+ * Returns a fallback list of sample contacts for development testing
+ * when hardware contacts native module is not present in the dev build.
+ */
+export function getDemoContacts(): DeviceContact[] {
+  return [
+    {
+      id: 'demo-1',
+      name: 'Ramesh Sharma',
+      phoneNumber: '+919876543210',
+      phoneNumbers: [{ number: '+919876543210', normalized: '+919876543210' }],
+    },
+    {
+      id: 'demo-2',
+      name: 'Priya Patel',
+      phoneNumber: '+919812345678',
+      phoneNumbers: [{ number: '+919812345678', normalized: '+919812345678' }],
+    },
+    {
+      id: 'demo-3',
+      name: 'Amit Verma Enterprises',
+      phoneNumber: '+919701234567',
+      phoneNumbers: [{ number: '+919701234567', normalized: '+919701234567' }],
+    },
+    {
+      id: 'demo-4',
+      name: 'Lakshmi General Stores',
+      phoneNumber: '+919949112233',
+      phoneNumbers: [{ number: '+919949112233', normalized: '+919949112233' }],
+    },
+    {
+      id: 'demo-5',
+      name: 'Venkata Rao Hardware',
+      phoneNumber: '+919440123456',
+      phoneNumbers: [{ number: '+919440123456', normalized: '+919440123456' }],
+    },
+  ];
 }
 
 /**

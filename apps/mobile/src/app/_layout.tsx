@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Text, TextInput } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import '../i18n';
@@ -14,6 +15,23 @@ import { getLocalDb } from '../db/sqlite';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const queryClient = new QueryClient();
+
+// Enforce Segoe UI as the default for any Text/TextInput that misses explicit typography styles.
+const TextWithDefaults = Text as typeof Text & { defaultProps?: { style?: unknown } };
+TextWithDefaults.defaultProps = TextWithDefaults.defaultProps || {};
+TextWithDefaults.defaultProps.style = [
+  { fontFamily: 'Segoe UI' },
+  TextWithDefaults.defaultProps.style,
+].filter(Boolean);
+
+const TextInputWithDefaults = TextInput as typeof TextInput & {
+  defaultProps?: { style?: unknown };
+};
+TextInputWithDefaults.defaultProps = TextInputWithDefaults.defaultProps || {};
+TextInputWithDefaults.defaultProps.style = [
+  { fontFamily: 'Segoe UI' },
+  TextInputWithDefaults.defaultProps.style,
+].filter(Boolean);
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

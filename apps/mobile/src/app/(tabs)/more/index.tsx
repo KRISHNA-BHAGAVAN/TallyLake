@@ -25,6 +25,7 @@ import {
   Wallet,
   Receipt,
   BarChart3,
+  MessageSquare,
 } from 'lucide-react-native';
 import { useAuth } from '../../../auth/auth-context';
 import { triggerSync } from '../../../sync/sync-engine';
@@ -224,6 +225,24 @@ export default function MoreScreen() {
               <Text style={styles.menuSubText}>Sync local ledger changes to cloud</Text>
             </View>
             <RefreshCw size={16} color={syncing ? '#0052FF' : '#94A3B8'} strokeWidth={2} />
+          </TouchableOpacity>
+
+          <View style={styles.divider} />
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => router.push('/(tabs)/settings/sms')}
+            testID="more-sms-settings-btn"
+          >
+            <View style={styles.menuIconContainer}>
+              <MessageSquare size={22} color="#334155" strokeWidth={1.75} />
+            </View>
+            <View style={styles.menuContent}>
+              <Text style={styles.menuLabel}>SMS & SIM Settings</Text>
+              <Text style={styles.menuSubText}>Free transaction SMS from SIM card</Text>
+            </View>
+            <ChevronRight size={18} color="#94A3B8" strokeWidth={2} />
           </TouchableOpacity>
 
           <View style={styles.divider} />

@@ -979,3 +979,10 @@ describe('Invoice Math & Reminders', () => {
 });
 
 import './allocation.adversarial.test';
+import './supplier-ledger.test';
+import './supplier-ledger.adversarial.test';
+import './conversion.test';
+import './address.test';
+import './calculator.test';
+import './report.test';
+import './reminders.test';

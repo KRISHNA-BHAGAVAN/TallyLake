@@ -10,6 +10,8 @@ export const SyncEntityTypeSchema = z.enum([
   'INVOICE_ITEM',
   'INVENTORY_ITEM',
   'STOCK_MOVEMENT',
+  'SUPPLIER',
+  'SUPPLIER_LEDGER_ENTRY',
 ]);
 export type SyncEntityType = z.infer<typeof SyncEntityTypeSchema>;
 

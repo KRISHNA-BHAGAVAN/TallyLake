@@ -20,6 +20,7 @@ interface ButtonProps {
   style?: ViewStyle;
   textStyle?: TextStyle;
   icon?: React.ReactNode;
+  testID?: string;
 }
 
 export function Button({
@@ -31,6 +32,7 @@ export function Button({
   style,
   textStyle,
   icon,
+  testID,
 }: ButtonProps) {
   let bgColor: string = colors.brandPrimary;
   let textColor: string = colors.textInverse;
@@ -63,6 +65,7 @@ export function Button({
 
   return (
     <TouchableOpacity
+      testID={testID}
       activeOpacity={0.8}
       onPress={onPress}
       disabled={disabled || loading}

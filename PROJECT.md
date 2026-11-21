@@ -39,6 +39,29 @@
 | 24 | F24: Strict Red/Green Semantic Color Isolation | Restrict green and red exclusively to credit and debit financial indicators; neutralize other UI elements | M3 | Survey / R2 |
 | 25 | F25: Form Input Validation & Inline Feedback | Reusable input component with inline error captions and Zod contract integration | M3, M4 | Survey / R2 |
 | 26 | F26: Automated Unit & Integration Testing | Comprehensive test suite for hierarchy, allocations, SQLite data layer, offline bookkeeping, and layout | M1, M2, M6 | Survey / R4, R5 |
+| 27 | F27: Supplier Contracts & Data Models | Zod schemas and sync types for Suppliers and Supplier Ledger Entries | M7 | Missing Screens / Inside_Supplier |
+| 28 | F28: Supplier Pure Ledger Accounting Math | `calculateSupplierBalance` (Closing due = Opening due + You Got - You Gave) & running balances | M7 | Missing Screens / Inside_Supplier |
+| 29 | F29: SQLite Supplier Storage Layer | `suppliers` and `supplier_ledger_entries` tables, CRUD queries, dashboard payable totals | M7 | Missing Screens / suppliers_view |
+| 30 | F30: Customer ↔ Supplier Role Conversion | Convert customer to supplier or vice-versa, preserving historical ledger entries safely | M7, M8 | Missing Screens / customer-to-supplier-setting |
+| 31 | F31: Structured Address Contracts & Schema | 5-part address (flat/building, area, pincode, city, state) + shipping checkbox + GSTIN | M8 | Missing Screens / customer-address-form |
+| 32 | F32: Customer Address Form UI | Billing & shipping address form with validation, save action, and autofill | M8 | Missing Screens / customer-address-form |
+| 33 | F33: Extended Customer Profile Screen | Dedicated profile with avatar, contact info, GSTIN, Change to Supplier, SMS language, Delete | M8 | Missing Screens / customer-profile |
+| 34 | F34: Customer-to-Supplier Bottom Sheet Modal | Modal confirmation transferring customer entries safely to supplier section | M8 | Missing Screens / customer-to-supplier-setting |
+| 35 | F35: Dual-Party Navigation Tabs | Top sub-tabs: CUSTOMERS and SUPPLIERS in parties view | M9 | Missing Screens / customers-view, suppliers_view |
+| 36 | F36: Parties Summary Metric Card | Combined "You will give" vs "You will get" card with quick "View Reports" button | M9 | Missing Screens / customers-view, suppliers_view |
+| 37 | F37: Parties Search, Filters & Cashbook Shortcut | Search input with inline filters button, relative activity recency, and Cashbook button | M9 | Missing Screens / customers-view |
+| 38 | F38: Suppliers List View & Add Supplier FAB | Supplier list items with recency, payable balance, Request button, and Add Supplier FAB | M9 | Missing Screens / suppliers_view |
+| 39 | F39: Inside Supplier Ledger Screen | Supplier header, net balance card, report button (no reminder/SMS), entries table, Gave/Got CTAs | M9 | Missing Screens / Inside_Supplier |
+| 40 | F40: Custom Financial Calculator Keypad | 20-key calculator keypad on You Gave and You Got screens with inline expression evaluation | M10 | Missing Screens / You Gave, You Got |
+| 41 | F41: Entry Details Screen | Dedicated receipt screen with party info, timestamp, amount, note, running balance, SMS card, Delete/Share | M10 | Missing Screens / Entry_or_Transaction_view |
+| 42 | F42: Transaction Edit Mode | Support updating existing ledger transactions in `transaction.tsx` via EDIT ENTRY link | M10 | Missing Screens / Entry_or_Transaction_view |
+| 43 | F43: Report Options & Filters Screen | Date range picker, All/Gave/Got filter, search entries, live balance summary, Download/Share CTAs | M11 | Missing Screens / supplier_report_option_view |
+| 44 | F44: Enhanced Printable PDF Statement | 4-box summary metrics, phone & date range header, colored debit/credit columns, grand totals | M11 | Missing Screens / PDF_report |
+| 45 | F45: Customer SMS Settings Screen | Screen with toggle switch to send free SMS on each entry via SIM card | M11 | Missing Screens / send-free-sms |
+| 46 | F46: Global SMS & SIM Slot Settings | SIM card selector modal (Sim 1 vs Sim 2), carrier benefits list, and localized template preview | M11 | Missing Screens / sms-setting-preview, switch-sms-sim |
+| 47 | F47: Transaction Entry Free SMS Builder | Template message builder in `@tally-lake/core/src/reminders.ts` for new entry SMS dispatch | M11 | Missing Screens / Entry_or_Transaction_view |
+| 48 | F48: Automated Unit & Integration Testing | Comprehensive test coverage for all new/modified services, models, calculations, and components | M7, M8, M9, M10, M11, M12 | Survey / R4 |
+| 49 | F49: E2E Verification & Forensic Audit | Verification across all 15 screens, 100% tests passing, 0 type errors, clean audit verdict | M12 | Survey / AC |
 
 ---
 
@@ -52,6 +75,12 @@
 | M4 | Contact Picker, Dual Customer Entry & Form Validation System | `expo-contacts` integration with `READ_CONTACTS`, dual entry UI ("Contacts" vs "Manual"), phone normalization, reusable `Input` with inline error feedback & Zod schemas | M3 | DONE |
 | M5 | Sub-Customer Hierarchy Views, Payment Allocation UI & Offline Bookkeeping | Parent-child views, consolidated summary card, payment allocation modal with auto/manual distribution, customer conversion UI, Cashbook & Expense screens | M1, M2, M3, M4 | DONE |
 | M6 | Final Verification: 100% E2E Test Suite & Adversarial Hardening | Phase 1: Pass 100% of Tiers 1-4 tests from E2E Testing Track (`TEST_READY.md`). Phase 2: Tier 5 Adversarial Coverage Hardening | M1, M2, M3, M4, M5, E2E Track | DONE |
+| M7 | Suppliers & Dual-Party Ledger Engine | Supplier contracts, pure ledger math (`calculateSupplierBalance`), SQLite tables (`suppliers`, `supplier_ledger_entries`), queries, and Customer ↔ Supplier role conversion | M1, M2 | DONE |
+| M8 | Structured Address, Profile & Customer/Supplier Settings | 5-part address schema + validation, Customer Address form UI, Customer Profile screen, Customer-to-Supplier bottom sheet modal | M7 | DONE |
+| M9 | Parties View & Inside Supplier Screen | Top tabs (Customers/Suppliers), Give/Get summary card, Filters button, Cashbook shortcut, Suppliers list, Inside Supplier ledger screen | M7, M8 | DONE |
+| M10 | Entry Details, Transaction Edit & Calculator Keypad | 20-key inline financial calculator keypad on You Gave/Got, Entry Details screen, Transaction edit mode | M7, M9 | DONE |
+| M11 | Report Options, PDF Generation & Free SIM SMS Reminders | Report options filter screen, enhanced 4-metric PDF statement, Customer & Global SMS settings, SIM slot selector modal, entry SMS template | M7, M10 | DONE |
+| M12 | Final Verification & Forensic Audit for Missing Screens | End-to-end integration tests, 100% test pass rate, typecheck across all packages, clean forensic integrity audit | M7, M8, M9, M10, M11 | DONE |
 
 ---
 
@@ -120,19 +149,82 @@ export async function pickDeviceContact(): Promise<DeviceContact | null>;
 export function normalizeIndianPhoneNumber(rawPhone: string): string;
 ```
 
+### 4. Supplier Engine & Ledger Contracts
+```ts
+// packages/contracts/src/supplier.ts
+export const SupplierSchema = z.object({
+  id: z.string().uuid(),
+  businessId: z.string().uuid(),
+  name: z.string().min(1).max(200),
+  phone: z.string().min(7).max(20),
+  address: z.string().max(500).optional().nullable(),
+  email: z.string().email().optional().nullable(),
+  gstin: z.string().max(15).optional().nullable(),
+  notes: z.string().max(1000).optional().nullable(),
+  openingBalanceMinor: z.number().int().default(0),
+  openingBalanceType: z.enum(['YOU_GAVE', 'YOU_GOT']).default('YOU_GOT'),
+  isArchived: z.boolean().default(false),
+});
+
+// packages/core/src/ledger.ts
+export function calculateSupplierBalance(entries: SupplierLedgerEntry[]): SupplierBalance;
+// Invariant:
+// In supplier khata, 'YOU GOT' (goods/services received on credit) increases payable amount.
+// 'YOU GAVE' (payment made to supplier) decreases payable amount.
+// Closing Due = Opening Due + sum(YOU GOT) - sum(YOU GAVE)
+```
+
+### 5. Role Conversion & Structured Address Contracts
+```ts
+// packages/contracts/src/customer.ts
+export interface StructuredAddress {
+  flatBuilding: string;
+  areaLocality: string;
+  pincode: string;
+  city: string;
+  state: string;
+  shippingSameAsBilling: boolean;
+  shippingAddress?: string;
+}
+
+// apps/mobile/src/db/local-queries.ts
+export async function convertCustomerToSupplier(db: SQLiteDatabase, customerId: string): Promise<string>;
+export async function convertSupplierToCustomer(db: SQLiteDatabase, supplierId: string): Promise<string>;
+```
+
+### 6. Calculator & SMS Reminder Contracts
+```ts
+// packages/core/src/calculator.ts
+export function evaluateCalculatorExpression(expr: string): number;
+
+// packages/core/src/reminders.ts
+export function buildEntrySmsMessage(params: {
+  partyName: string;
+  amountMinor: number;
+  entryType: 'YOU_GAVE' | 'YOU_GOT';
+  entryDate: string;
+  totalBalanceMinor: number;
+  businessName: string;
+  language?: string;
+}): string;
+```
+
 ---
 
 ## Code Layout
-- `packages/core/src/` — Pure calculation rules: `hierarchy.ts`, `ledger.ts`, `allocation.ts`, `currency.ts`.
-- `packages/contracts/src/` — Zod request/response contracts: `customer.ts`, `ledger.ts`, `payment.ts`.
+- `packages/core/src/` — Pure calculation rules: `hierarchy.ts`, `ledger.ts`, `allocation.ts`, `currency.ts`, `reminders.ts`, `calculator.ts`.
+- `packages/contracts/src/` — Zod request/response contracts: `customer.ts`, `supplier.ts`, `ledger.ts`, `payment.ts`, `sync.ts`.
 - `packages/config/src/tokens.ts` — Design tokens (Segoe UI fonts, colors, spacing).
 - `apps/mobile/src/app/` — Expo router screens:
   - `_layout.tsx` — Root layout with SafeAreaProvider, StatusBar, Font loading.
   - `(tabs)/_layout.tsx` — Bottom navigation with safe area insets.
-  - `(tabs)/customers/` — Customer list, customer create, customer details, transactions, consolidated view, conversion modal.
+  - `(tabs)/customers/` — Parties view (Customers / Suppliers tabs), Customer create, Customer details, Customer profile, Address form, Entry details, Transactions with calculator.
+  - `(tabs)/suppliers/` — Supplier list, Supplier create, Supplier ledger (`Inside_Supplier`), Supplier report options.
+  - `(tabs)/settings/` — Customer SMS Settings, Global SMS Settings, SIM slot selector modal.
   - `(tabs)/cashbook/` — Offline Cashbook (In/Out, balance).
   - `(tabs)/more/expenses.tsx` — Offline Expense management.
   - `(tabs)/more/reports.tsx` — Offline Reports view.
-- `apps/mobile/src/components/` — Reusable UI: `Input.tsx`, `Button.tsx`, `SyncBadge.tsx`, `CustomerCard.tsx`.
+- `apps/mobile/src/components/` — Reusable UI: `Input.tsx`, `Button.tsx`, `SyncBadge.tsx`, `CustomerCard.tsx`, `SupplierCard.tsx`, `CalculatorKeypad.tsx`, `ReportOptionsModal.tsx`, `SimSelectorModal.tsx`.
 - `apps/mobile/src/db/` — Local database: `sqlite.ts`, `local-queries.ts`.
+- `apps/mobile/src/services/` — `pdf-statement.ts`, `sms.ts`, `contacts.ts`.
 - `apps/mobile/assets/fonts/` — Segoe UI font assets.

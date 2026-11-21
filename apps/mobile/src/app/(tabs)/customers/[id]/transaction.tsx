@@ -17,12 +17,21 @@ import { generateUUID } from '../../../../utils/uuid';
 import {
   saveLocalLedgerEntry,
   getLocalCustomerById,
+  getLocalLedger,
   saveLocalAttachment,
+  getLocalLedgerEntryById,
+  updateLocalLedgerEntry,
 } from '../../../../db/local-queries';
+import { promptAndDispatchEntrySms } from '../../../../services/sms';
 import { Button } from '../../../../components/Button';
 import { Input } from '../../../../components/Input';
 import { DatePicker } from '../../../../components/DatePicker';
-import { CalculatorKeypad, evaluateExpression } from '../../../../components/CalculatorKeypad';
+import { CalculatorKeypad } from '../../../../components/CalculatorKeypad';
+import {
+  reduceCalculatorInput,
+  evaluateCalculator,
+  calculateCustomerBalance,
+} from '@tally-lake/core';
 import {
   pickPhotoAttachment,
   takePhotoAttachment,
@@ -30,21 +39,30 @@ import {
   PickedAttachmentResult,
 } from '../../../../services/attachments';
 import { colors, radii, spacing, typography } from '../../../../theme/tokens';
-import { LedgerEntry } from '@tally-lake/contracts';
+import { LedgerEntry, Customer } from '@tally-lake/contracts';
 import { validateTransactionForm } from '../../../../utils/validation';
 import { ATTACHMENT_MAX_COUNT_PER_ENTITY } from '@tally-lake/contracts';
 
 export default function AddTransactionScreen() {
-  const { id, type } = useLocalSearchParams<{ id: string; type: string }>();
+  const { id, type, entryId, mode } = useLocalSearchParams<{
+    id: string;
+    type?: string;
+    entryId?: string;
+    mode?: string;
+  }>();
+  const isEditMode = mode === 'edit' && !!entryId;
   const router = useRouter();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { business, user } = useAuth();
   const businessId = business?.id || '00000000-0000-0000-0000-000000000001';
 
-  const entryType: 'YOU_GAVE' | 'YOU_GOT' = type === 'YOU_GOT' ? 'YOU_GOT' : 'YOU_GAVE';
+  const [entryType, setEntryType] = useState<'YOU_GAVE' | 'YOU_GOT'>(
+    type === 'YOU_GOT' ? 'YOU_GOT' : 'YOU_GAVE'
+  );
   const isGave = entryType === 'YOU_GAVE';
 
+  const [customer, setCustomer] = useState<Customer | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [amountExpr, setAmountExpr] = useState('');
   const [description, setDescription] = useState('');
@@ -72,44 +90,67 @@ export default function AddTransactionScreen() {
     form?: string;
   }>({});
 
-  // Live calculation preview (e.g. 100 * 2 = 200)
-  const evalResult = evaluateExpression(amountExpr);
-  const effectiveAmountStr = evalResult.result !== null ? String(evalResult.result) : amountExpr;
+  // Live calculation preview using pure domain engine
+  const hasOperator = /[+\-*/%×÷]/.test(amountExpr);
+  const calcResult = evaluateCalculator(amountExpr);
+  const effectiveAmountStr =
+    calcResult.isValid && calcResult.result !== null ? String(calcResult.result) : amountExpr;
 
-  // Load customer name on mount
+  // Load customer name & prefill on edit mode
   useEffect(() => {
     if (id) {
       getLocalCustomerById(id).then((c) => {
-        if (c?.name) setCustomerName(c.name);
+        if (c) {
+          setCustomer(c);
+          if (c.name) setCustomerName(c.name);
+        }
       });
     }
-  }, [id]);
 
-  // Calculator Keypad Handlers
+    if (isEditMode && entryId) {
+      getLocalLedgerEntryById(entryId).then((entry) => {
+        if (!entry) return;
+        if (entry.status === 'REVERSED') {
+          Alert.alert('Cannot Edit', 'Reversed entries cannot be edited.', [
+            { text: 'OK', onPress: () => router.back() },
+          ]);
+          return;
+        }
+        setEntryType(entry.entryType as any);
+        setAmountExpr((entry.amountMinor / 100).toString());
+        setDescription(entry.description || '');
+        if (entry.occurredAt) {
+          setTxDate(entry.occurredAt.slice(0, 10));
+        }
+        if (entry.dueDate) {
+          setDueDate(entry.dueDate.slice(0, 10));
+        }
+        if (entry.paymentMethod) {
+          setPaymentMethod(entry.paymentMethod as any);
+        }
+        if (entry.reference) {
+          setReference(entry.reference);
+        }
+        if (entry.attachments && entry.attachments.length > 0) {
+          setAttachments(
+            entry.attachments.map((att: any) => ({
+              id: att.id,
+              localFilePath: att.localFilePath,
+              fileName: att.fileName,
+              contentType: att.contentType,
+              fileSizeBytes: att.fileSizeBytes,
+            }))
+          );
+        }
+      });
+    }
+  }, [id, isEditMode, entryId, router]);
+
+  // Calculator Keypad Handlers using pure core reducer
   const handleKeypadPress = (key: string) => {
     if (errors.amount) setErrors((prev) => ({ ...prev, amount: undefined }));
-
-    if (key === 'M+' || key === 'M-') {
-      return;
-    }
-
-    setAmountExpr((prev) => {
-      // Prevent consecutive operators
-      if (['+', '-', '*', '/', '%'].includes(key)) {
-        if (!prev) return '';
-        const lastChar = prev.slice(-1);
-        if (['+', '-', '*', '/', '%'].includes(lastChar)) {
-          return prev.slice(0, -1) + key;
-        }
-      }
-      // Prevent multiple decimals in same segment
-      if (key === '.') {
-        const parts = prev.split(/[+\-*/%]/);
-        const lastPart = parts[parts.length - 1] ?? '';
-        if (lastPart.includes('.')) return prev;
-      }
-      return prev + key;
-    });
+    if (key === 'M+' || key === 'M-') return;
+    setAmountExpr((prev) => reduceCalculatorInput(prev, key));
   };
 
   const handleKeypadClear = () => {
@@ -118,12 +159,23 @@ export default function AddTransactionScreen() {
   };
 
   const handleKeypadBackspace = () => {
-    setAmountExpr((prev) => prev.slice(0, -1));
+    setAmountExpr((prev) => reduceCalculatorInput(prev, '⌫'));
   };
 
   const handleKeypadEvaluate = () => {
-    if (evalResult.result !== null) {
-      setAmountExpr(String(evalResult.result));
+    if (!amountExpr) return;
+    const calc = evaluateCalculator(amountExpr);
+    if (calc.isValid && calc.result !== null) {
+      setAmountExpr(String(calc.result));
+      if (errors.amount) setErrors((prev) => ({ ...prev, amount: undefined }));
+    } else if (calc.error === 'DIVISION_BY_ZERO') {
+      setErrors((prev) => ({ ...prev, amount: 'Cannot divide by zero.' }));
+    } else if (calc.error === 'MAX_BOUND_EXCEEDED') {
+      setErrors((prev) => ({ ...prev, amount: 'Amount cannot exceed ₹10,00,00,000.' }));
+    } else if (calc.error === 'NEGATIVE_AMOUNT') {
+      setErrors((prev) => ({ ...prev, amount: 'Amount cannot be negative.' }));
+    } else if (calc.error === 'INVALID_SYNTAX') {
+      setErrors((prev) => ({ ...prev, amount: 'Invalid calculator expression.' }));
     }
   };
 
@@ -175,7 +227,24 @@ export default function AddTransactionScreen() {
 
   // Save Transaction & Attachments
   const handleSave = async () => {
-    const finalAmount = evalResult.result !== null ? String(evalResult.result) : amountExpr;
+    if (amountExpr.trim()) {
+      const calc = evaluateCalculator(amountExpr);
+      if (!calc.isValid) {
+        const errorMsg =
+          calc.error === 'DIVISION_BY_ZERO'
+            ? 'Cannot divide by zero.'
+            : calc.error === 'MAX_BOUND_EXCEEDED'
+              ? 'Amount cannot exceed ₹10,00,00,000.'
+              : calc.error === 'NEGATIVE_AMOUNT'
+                ? 'Amount cannot be negative.'
+                : 'Please enter a valid amount.';
+        setErrors((prev) => ({ ...prev, amount: errorMsg }));
+        return;
+      }
+    }
+
+    const finalAmount =
+      calcResult.isValid && calcResult.result !== null ? String(calcResult.result) : amountExpr;
 
     const validation = validateTransactionForm({
       amount: finalAmount,
@@ -192,51 +261,91 @@ export default function AddTransactionScreen() {
 
     setSaving(true);
     try {
-      const entryId = generateUUID();
       const now = new Date().toISOString();
       const occurredDate = txDate ? `${txDate}T12:00:00.000Z` : now;
 
-      const entry: LedgerEntry = {
-        id: entryId,
-        businessId,
-        customerId: id,
-        entryType,
-        amountMinor: validation.amountMinor,
-        currency: 'INR',
-        occurredAt: occurredDate,
-        dueDate: isGave ? dueDate.trim() || null : null,
-        description: description.trim() || (isGave ? 'Credit Given' : 'Payment Received'),
-        paymentMethod: !isGave ? paymentMethod : null,
-        reference: !isGave ? reference.trim() || null : null,
-        attachmentUri: attachments.length > 0 ? (attachments[0]?.localFilePath ?? null) : null,
-        status: 'POSTED',
-        reversalOfId: null,
-        reversalReason: null,
-        createdByUserId: user?.id || null,
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      // 1. Save ledger entry into SQLite
-      await saveLocalLedgerEntry(entry);
-
-      // 2. Save each attached bill into local SQLite attachments table with status pending_upload
-      for (const att of attachments) {
-        const fileKey = `${businessId}/attachments/${att.id}.${att.contentType === 'application/pdf' ? 'pdf' : 'jpg'}`;
-        await saveLocalAttachment({
-          id: att.id,
+      if (isEditMode && entryId) {
+        // Update existing transaction atomically
+        await updateLocalLedgerEntry({
+          id: entryId,
+          amountMinor: validation.amountMinor,
+          entryType,
+          occurredAt: occurredDate,
+          dueDate: isGave ? dueDate.trim() || null : null,
+          description: description.trim() || (isGave ? 'Credit Given' : 'Payment Received'),
+          paymentMethod: !isGave ? paymentMethod : null,
+          reference: !isGave ? reference.trim() || null : null,
+          attachmentUri: attachments.length > 0 ? (attachments[0]?.localFilePath ?? null) : null,
+          newAttachments: attachments.map((att) => ({
+            id: att.id,
+            localFilePath: att.localFilePath,
+            fileName: att.fileName,
+            contentType: att.contentType,
+            fileSizeBytes: att.fileSizeBytes,
+          })),
+        });
+      } else {
+        const newEntryId = generateUUID();
+        const entry: LedgerEntry = {
+          id: newEntryId,
           businessId,
-          entityType: 'LEDGER_ENTRY',
-          entityId: entryId,
-          localFilePath: att.localFilePath,
-          fileKey,
-          fileName: att.fileName,
-          contentType: att.contentType,
-          fileSizeBytes: att.fileSizeBytes,
-          status: 'pending_upload',
+          customerId: id,
+          entryType,
+          amountMinor: validation.amountMinor,
+          currency: 'INR',
+          occurredAt: occurredDate,
+          dueDate: isGave ? dueDate.trim() || null : null,
+          description: description.trim() || (isGave ? 'Credit Given' : 'Payment Received'),
+          paymentMethod: !isGave ? paymentMethod : null,
+          reference: !isGave ? reference.trim() || null : null,
+          attachmentUri: attachments.length > 0 ? (attachments[0]?.localFilePath ?? null) : null,
+          status: 'POSTED',
+          reversalOfId: null,
+          reversalReason: null,
+          createdByUserId: user?.id || null,
           createdAt: now,
           updatedAt: now,
-        });
+        };
+
+        // 1. Save ledger entry into SQLite
+        await saveLocalLedgerEntry(entry);
+
+        // 2. Save each attached bill into local SQLite attachments table with status pending_upload
+        for (const att of attachments) {
+          const fileKey = `${businessId}/attachments/${att.id}.${att.contentType === 'application/pdf' ? 'pdf' : 'jpg'}`;
+          await saveLocalAttachment({
+            id: att.id,
+            businessId,
+            entityType: 'LEDGER_ENTRY',
+            entityId: newEntryId,
+            localFilePath: att.localFilePath,
+            fileKey,
+            fileName: att.fileName,
+            contentType: att.contentType,
+            fileSizeBytes: att.fileSizeBytes,
+            status: 'pending_upload',
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+
+        // 3. Prompt or dispatch free SMS if customer SMS enabled
+        if (customer && customer.smsEnabled !== false) {
+          try {
+            const allEntries = await getLocalLedger(id);
+            const bal = calculateCustomerBalance(allEntries);
+            await promptAndDispatchEntrySms({
+              customer,
+              entryType,
+              amountMinor: validation.amountMinor,
+              entryDate: occurredDate,
+              totalBalanceMinor: bal.netBalanceMinor,
+              businessName: business?.name || 'Sri Krishna Foods',
+            });
+          } catch (smsErr) {
+            console.error('Failed to dispatch entry SMS:', smsErr);
+          }
+        }
       }
 
       router.back();
@@ -247,9 +356,11 @@ export default function AddTransactionScreen() {
     }
   };
 
-  const headerTitle = isGave
-    ? `You gave ₹ ${effectiveAmountStr || '0'} to ${customerName || t('customers.customer')}`
-    : `You got ₹ ${effectiveAmountStr || '0'} from ${customerName || t('customers.customer')}`;
+  const headerTitle = isEditMode
+    ? `Edit Entry: ${isGave ? 'You gave' : 'You got'} ₹ ${effectiveAmountStr || '0'} to ${customerName || t('customers.customer')}`
+    : isGave
+      ? `You gave ₹ ${effectiveAmountStr || '0'} to ${customerName || t('customers.customer')}`
+      : `You got ₹ ${effectiveAmountStr || '0'} from ${customerName || t('customers.customer')}`;
 
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom }]}>
@@ -320,8 +431,8 @@ export default function AddTransactionScreen() {
             </Text>
           </View>
 
-          {evalResult.displayFormula ? (
-            <Text style={styles.amountFormulaText}>{evalResult.displayFormula}</Text>
+          {hasOperator && calcResult.displayFormula ? (
+            <Text style={styles.amountFormulaText}>{calcResult.displayFormula}</Text>
           ) : null}
 
           {errors.amount ? <Text style={styles.errorText}>{errors.amount}</Text> : null}
@@ -487,7 +598,15 @@ export default function AddTransactionScreen() {
           activeOpacity={0.85}
           disabled={saving}
         >
-          <Text style={styles.saveButtonText}>{saving ? 'SAVING...' : 'SAVE'}</Text>
+          <Text style={styles.saveButtonText}>
+            {saving
+              ? isEditMode
+                ? 'UPDATING...'
+                : 'SAVING...'
+              : isEditMode
+                ? 'UPDATE ENTRY'
+                : 'SAVE'}
+          </Text>
         </TouchableOpacity>
       </View>
 

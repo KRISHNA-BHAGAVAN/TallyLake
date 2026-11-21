@@ -1,139 +1,193 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Vibration, Platform } from 'react-native';
 import { Delete } from 'lucide-react-native';
-import { colors, radii, spacing, typography } from '../theme/tokens';
+import { colors, radii, spacing } from '../theme/tokens';
 
-interface CalculatorKeypadProps {
+export interface CalculatorKeypadProps {
   onKeyPress: (key: string) => void;
   onClear: () => void;
   onBackspace: () => void;
-  onEvaluate: () => void;
+  onEvaluate?: () => void;
+  testID?: string;
 }
 
+/**
+ * 20-Key Inline Financial Calculator Keypad (4 columns x 5 rows)
+ * Matching Missing Screens/You Gave.jpeg & You Got.jpeg:
+ * - Row 1: AC, ÷, ×, ⌫
+ * - Row 2: 7, 8, 9, -
+ * - Row 3: 4, 5, 6, +
+ * - Row 4: 1, 2, 3, %
+ * - Row 5: 0, 00, ., =
+ */
 export function CalculatorKeypad({
   onKeyPress,
   onClear,
   onBackspace,
   onEvaluate,
+  testID,
 }: CalculatorKeypadProps) {
-  return (
-    <View style={styles.container}>
-      {/* Row 1: Special Memory & Clear & Backspace */}
-      <View style={styles.row}>
-        <TouchableOpacity
-          style={[styles.key, styles.funcKey]}
-          onPress={onClear}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.keyText, styles.funcKeyText]}>C</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.key, styles.funcKey]}
-          onPress={() => onKeyPress('M+')}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.keyText, styles.funcKeyText]}>M+</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.key, styles.funcKey]}
-          onPress={() => onKeyPress('M-')}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.keyText, styles.funcKeyText]}>M-</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.key, styles.funcKey]}
-          onPress={onBackspace}
-          activeOpacity={0.7}
-        >
-          <Delete size={20} color={colors.textPrimary} />
-        </TouchableOpacity>
-      </View>
+  const triggerHaptic = () => {
+    try {
+      if (Platform.OS === 'android') {
+        Vibration.vibrate(10);
+      }
+    } catch {}
+  };
 
-      {/* Row 2: 7, 8, 9, ÷, % */}
+  const handleKey = (key: string) => {
+    triggerHaptic();
+    onKeyPress(key);
+  };
+
+  const handleClear = () => {
+    triggerHaptic();
+    onClear();
+  };
+
+  const handleBackspace = () => {
+    triggerHaptic();
+    onBackspace();
+  };
+
+  const handleEquals = () => {
+    triggerHaptic();
+    if (onEvaluate) {
+      onEvaluate();
+    } else {
+      onKeyPress('=');
+    }
+  };
+
+  return (
+    <View style={styles.container} testID={testID}>
+      {/* Row 1: AC, ÷, ×, ⌫ */}
       <View style={styles.row}>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('7')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>7</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('8')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>8</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('9')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>9</Text>
+        <TouchableOpacity
+          style={[styles.key, styles.funcKey]}
+          onPress={handleClear}
+          activeOpacity={0.7}
+          testID="calc-key-ac"
+        >
+          <Text style={[styles.keyText, styles.funcKeyText]}>AC</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.key, styles.opKey]}
-          onPress={() => onKeyPress('/')}
+          onPress={() => handleKey('/')}
           activeOpacity={0.7}
+          testID="calc-key-div"
         >
           <Text style={styles.opKeyText}>÷</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.key, styles.opKey]}
-          onPress={() => onKeyPress('%')}
+          onPress={() => handleKey('*')}
           activeOpacity={0.7}
-        >
-          <Text style={styles.opKeyText}>%</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Row 3: 4, 5, 6, × */}
-      <View style={styles.row}>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('4')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>4</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('5')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>5</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('6')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>6</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.key, styles.opKey, { flex: 2 }]}
-          onPress={() => onKeyPress('*')}
-          activeOpacity={0.7}
+          testID="calc-key-mul"
         >
           <Text style={styles.opKeyText}>×</Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.key, styles.funcKey]}
+          onPress={handleBackspace}
+          activeOpacity={0.7}
+          testID="calc-key-backspace"
+        >
+          <Delete size={22} color={colors.textPrimary} />
+        </TouchableOpacity>
       </View>
 
-      {/* Row 4: 1, 2, 3, - */}
+      {/* Row 2: 7, 8, 9, - */}
       <View style={styles.row}>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('1')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>1</Text>
+        <TouchableOpacity style={styles.key} onPress={() => handleKey('7')} activeOpacity={0.7}>
+          <Text style={styles.keyText}>7</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('2')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>2</Text>
+        <TouchableOpacity style={styles.key} onPress={() => handleKey('8')} activeOpacity={0.7}>
+          <Text style={styles.keyText}>8</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('3')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>3</Text>
+        <TouchableOpacity style={styles.key} onPress={() => handleKey('9')} activeOpacity={0.7}>
+          <Text style={styles.keyText}>9</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.key, styles.accentKey, { flex: 2 }]}
-          onPress={() => onKeyPress('-')}
+          style={[styles.key, styles.accentKey]}
+          onPress={() => handleKey('-')}
           activeOpacity={0.7}
+          testID="calc-key-minus"
         >
           <Text style={styles.accentKeyText}>-</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Row 5: 0, ., =, + */}
+      {/* Row 3: 4, 5, 6, + */}
       <View style={styles.row}>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('0')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>0</Text>
+        <TouchableOpacity style={styles.key} onPress={() => handleKey('4')} activeOpacity={0.7}>
+          <Text style={styles.keyText}>4</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.key} onPress={() => onKeyPress('.')} activeOpacity={0.7}>
-          <Text style={styles.keyText}>.</Text>
+        <TouchableOpacity style={styles.key} onPress={() => handleKey('5')} activeOpacity={0.7}>
+          <Text style={styles.keyText}>5</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.key} onPress={onEvaluate} activeOpacity={0.7}>
-          <Text style={styles.keyText}>=</Text>
+        <TouchableOpacity style={styles.key} onPress={() => handleKey('6')} activeOpacity={0.7}>
+          <Text style={styles.keyText}>6</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.key, styles.accentKey, { flex: 2 }]}
-          onPress={() => onKeyPress('+')}
+          style={[styles.key, styles.accentKey]}
+          onPress={() => handleKey('+')}
           activeOpacity={0.7}
+          testID="calc-key-plus"
         >
           <Text style={styles.accentKeyText}>+</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Row 4: 1, 2, 3, % */}
+      <View style={styles.row}>
+        <TouchableOpacity style={styles.key} onPress={() => handleKey('1')} activeOpacity={0.7}>
+          <Text style={styles.keyText}>1</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.key} onPress={() => handleKey('2')} activeOpacity={0.7}>
+          <Text style={styles.keyText}>2</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.key} onPress={() => handleKey('3')} activeOpacity={0.7}>
+          <Text style={styles.keyText}>3</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.key, styles.opKey]}
+          onPress={() => handleKey('%')}
+          activeOpacity={0.7}
+          testID="calc-key-percent"
+        >
+          <Text style={styles.opKeyText}>%</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Row 5: 0, 00, ., = */}
+      <View style={styles.row}>
+        <TouchableOpacity style={styles.key} onPress={() => handleKey('0')} activeOpacity={0.7}>
+          <Text style={styles.keyText}>0</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.key}
+          onPress={() => handleKey('00')}
+          activeOpacity={0.7}
+          testID="calc-key-double-zero"
+        >
+          <Text style={styles.keyText}>00</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.key}
+          onPress={() => handleKey('.')}
+          activeOpacity={0.7}
+          testID="calc-key-dot"
+        >
+          <Text style={styles.keyText}>.</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.key, styles.accentKey]}
+          onPress={handleEquals}
+          activeOpacity={0.7}
+          testID="calc-key-equals"
+        >
+          <Text style={styles.accentKeyText}>=</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -141,8 +195,9 @@ export function CalculatorKeypad({
 }
 
 /**
- * Safely evaluates basic financial arithmetic expressions (e.g. "100 * 2 + 50")
- * without using dangerous eval() or Function constructors.
+ * @deprecated Legacy linear arithmetic evaluator without operator precedence.
+ * Retained strictly for backward compatibility with legacy tests.
+ * Production UI code MUST use evaluateCalculator from @tally-lake/core.
  */
 export function evaluateExpression(expr: string): {
   result: number | null;
@@ -153,14 +208,13 @@ export function evaluateExpression(expr: string): {
   }
 
   const cleaned = expr.replace(/\s+/g, '');
-  // Match numbers and operators
-  const tokens = cleaned.match(/(\d+\.?\d*|[+\-*/%])/g);
+  // Match numbers (including leading dots like .5) and operators
+  const tokens = cleaned.match(/(?:\d+\.?\d*|\.\d+|[+\-*/%])/g);
   if (!tokens || tokens.length === 0) {
     return { result: null, displayFormula: '' };
   }
 
   try {
-    // Convert tokens to numbers & operators
     let currentVal = parseFloat(tokens[0]!);
     if (isNaN(currentVal)) return { result: null, displayFormula: '' };
 
@@ -225,7 +279,7 @@ const styles = StyleSheet.create({
   },
   key: {
     flex: 1,
-    height: 48,
+    height: 50,
     backgroundColor: '#FFFFFF',
     borderRadius: radii.sm,
     justifyContent: 'center',
@@ -246,6 +300,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#DCE7F5',
   },
   funcKeyText: {
+    fontFamily: 'Segoe UI',
     fontSize: 16,
     color: '#1E293B',
     fontWeight: '700',
