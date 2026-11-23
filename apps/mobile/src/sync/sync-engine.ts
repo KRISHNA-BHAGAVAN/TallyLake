@@ -4,6 +4,8 @@ import { getLocalDb, getPendingOutbox, markOutboxSynced } from '../db/sqlite';
 import { getPendingAttachments, updateAttachmentStatus } from '../db/local-queries';
 import { uploadAttachmentToServer } from '../services/attachments';
 import { SyncPushRequest, SyncPullResponse } from '@tally-lake/contracts';
+import { applyRemoteItem, applyRemoteMovement } from '../db/inventory-remote';
+import { syncBookLogo, syncItemPhotos, type ImageSyncDeps } from './image-sync';
 
 export type SyncState = 'ONLINE_SYNCED' | 'SYNCING' | 'PENDING_SYNC' | 'OFFLINE';
 
@@ -41,9 +43,41 @@ export async function getLastSyncTime(): Promise<string | null> {
   return SecureStore.getItemAsync('tally_last_sync_time');
 }
 
-export async function getLastSyncCursor(): Promise<number> {
-  const cursorStr = await SecureStore.getItemAsync('tally_last_sync_cursor');
+/** Cursors are per book: the server change log is per business. */
+export function cursorKey(businessId?: string): string {
+  return businessId ? `tally_last_sync_cursor_${businessId}` : 'tally_last_sync_cursor';
+}
+
+export async function getLastSyncCursor(businessId?: string): Promise<number> {
+  const cursorStr = await SecureStore.getItemAsync(cursorKey(businessId));
   return cursorStr ? parseInt(cursorStr, 10) : 0;
+}
+
+let imageDeps: ImageSyncDeps | null = null;
+function getImageDeps(): ImageSyncDeps | null {
+  if (!imageDeps) {
+    try {
+      imageDeps = require('./image-files').nativeImageDeps as ImageSyncDeps;
+    } catch {
+      return null;
+    }
+  }
+  return imageDeps;
+}
+
+let scheduled: ReturnType<typeof setTimeout> | null = null;
+
+/** Debounced background sync after local edits (no-op without a session). */
+export function scheduleSync(
+  creds: { apiUrl: string; token: string | null; deviceId: string; businessId?: string },
+  delayMs = 1500
+): void {
+  if (!creds.token || !creds.deviceId) return;
+  if (scheduled) clearTimeout(scheduled);
+  scheduled = setTimeout(() => {
+    scheduled = null;
+    triggerSync(creds.apiUrl, creds.token!, creds.deviceId, creds.businessId).catch(() => {});
+  }, delayMs);
 }
 
 export async function triggerSync(
@@ -77,7 +111,9 @@ export async function triggerSync(
           id: p.id,
           entityType: p.entity_type,
           entityId: p.entity_id,
-          operation: p.operation,
+          // Older supplier code queued 'CREATE'; the API only accepts INSERT/UPDATE/DELETE and
+          // rejects the whole batch otherwise.
+          operation: (p.operation as string) === 'CREATE' ? 'INSERT' : p.operation,
           payload: JSON.parse(p.payload),
           clientTimestamp: p.created_at,
           version: 1,
@@ -99,22 +135,18 @@ export async function triggerSync(
       }
     }
 
-    // 2. PULL remote updates from other devices
-    const lastCursor = await getLastSyncCursor();
-    const pullRes = await fetch(`${apiUrl}/api/sync/pull`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        deviceId,
-        sinceCursor: lastCursor,
-        limit: 100,
-      }),
-    });
-
-    if (pullRes.ok) {
+    // 2. PULL remote updates from other devices (paged)
+    let cursor = await getLastSyncCursor(businessId);
+    for (let page = 0; page < 20; page++) {
+      const pullRes = await fetch(`${apiUrl}/api/sync/pull`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ deviceId, sinceCursor: cursor, limit: 100 }),
+      });
+      if (!pullRes.ok) break;
       const pullData = (await pullRes.json()) as SyncPullResponse;
       if (pullData.changes.length > 0) {
         // Apply remote changes to local SQLite transactionally
@@ -182,12 +214,26 @@ export async function triggerSync(
                   p.updatedAt,
                 ]
               );
+            } else if (ch.entityType === 'INVENTORY_ITEM') {
+              await applyRemoteItem(db, p, ch.operation);
+            } else if (ch.entityType === 'STOCK_MOVEMENT') {
+              await applyRemoteMovement(db, p);
             }
           }
         });
-
-        await SecureStore.setItemAsync('tally_last_sync_cursor', pullData.nextCursor.toString());
       }
+      if (pullData.nextCursor !== cursor) {
+        cursor = pullData.nextCursor;
+        await SecureStore.setItemAsync(cursorKey(businessId), cursor.toString());
+      }
+      if (!pullData.hasMore) break;
+    }
+
+    // 2b. Item photos and the book logo (R2)
+    const deps = getImageDeps();
+    if (businessId && deps) {
+      await syncItemPhotos(apiUrl, token, businessId, deps).catch(() => null);
+      await syncBookLogo(apiUrl, token, businessId, true, deps).catch(() => null);
     }
 
     // 3. UPLOAD pending bill attachments to Cloudflare R2 via Worker

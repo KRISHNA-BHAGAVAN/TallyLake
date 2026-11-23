@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import { Text, TextInput } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import '../i18n';
-import { AuthProvider } from '../auth/auth-context';
+import { AuthProvider, useAuth } from '../auth/auth-context';
 import { AppLockOverlay } from '../components/AppLockOverlay';
 import { getLocalDb } from '../db/sqlite';
 
@@ -33,6 +33,24 @@ TextInputWithDefaults.defaultProps.style = [
   TextInputWithDefaults.defaultProps.style,
 ].filter(Boolean);
 
+function AuthGuard() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const router = useRouter();
+  const segments = useSegments();
+
+  useEffect(() => {
+    if (isLoading) return;
+    const inAuthGroup = segments[0] === '(auth)';
+    if (!isAuthenticated && !inAuthGroup) {
+      router.replace('/(auth)/login');
+    } else if (isAuthenticated && inAuthGroup) {
+      router.replace('/(tabs)');
+    }
+  }, [isAuthenticated, isLoading, segments]);
+
+  return null;
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     'SegoeUI-Regular': require('../../assets/fonts/SegoeUI-Regular.ttf'),
@@ -56,6 +74,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
+          <AuthGuard />
           <StatusBar style="dark" translucent />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />

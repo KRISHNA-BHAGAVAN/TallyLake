@@ -8,3 +8,4 @@ export * from './inventory';
 export * from './sync';
 export * from './attachment';
 export * from './supplier';
+export * from './business-profile';

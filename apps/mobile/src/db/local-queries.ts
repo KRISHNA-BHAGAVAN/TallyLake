@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import { getLocalDb, enqueueOutbox } from './sqlite';
+import { applyRemoteBusinessProfile } from './business-profile-queries';
 import { generateUUID } from '../utils/uuid';
 import {
   Customer,
@@ -170,6 +171,8 @@ export async function saveLocalCustomer(
     openingBalanceType = (openingMinorOrType as 'YOU_GAVE' | 'YOU_GOT') ?? 'YOU_GAVE';
   }
 
+  const now = new Date().toISOString();
+
   await db.runAsync(
     `INSERT OR REPLACE INTO customers (
        id, business_id, name, phone, address, email, notes, parent_customer_id,
@@ -199,8 +202,8 @@ export async function saveLocalCustomer(
       customer.smsLanguage ?? 'English',
       customer.smsEnabled !== undefined ? (customer.smsEnabled ? 1 : 0) : 1,
       customer.isArchived ? 1 : 0,
-      customer.createdAt,
-      customer.updatedAt,
+      customer.createdAt || now,
+      customer.updatedAt || now,
     ]
   );
 
@@ -611,23 +614,29 @@ export async function updateLocalCustomerParent(
 
 export async function getLocalLedger(
   dbOrCustomerId: SQLite.SQLiteDatabase | string,
-  maybeCustomerId?: string
+  maybeCustomerIdOrBusinessId?: string,
+  maybeBusinessId?: string
 ): Promise<LedgerEntry[]> {
   let db: SQLite.SQLiteDatabase;
   let customerId: string;
+  let businessId: string | undefined;
 
   if (typeof dbOrCustomerId === 'string') {
     db = await getLocalDb();
     customerId = dbOrCustomerId;
+    businessId = maybeCustomerIdOrBusinessId;
   } else {
     db = dbOrCustomerId;
-    customerId = maybeCustomerId!;
+    customerId = maybeCustomerIdOrBusinessId!;
+    businessId = maybeBusinessId;
   }
 
-  const rows = await db.getAllAsync<any>(
-    `SELECT * FROM ledger_entries WHERE customer_id = ? ORDER BY occurred_at ASC`,
-    [customerId]
-  );
+  const query = businessId
+    ? `SELECT * FROM ledger_entries WHERE customer_id = ? AND business_id = ? ORDER BY occurred_at ASC`
+    : `SELECT * FROM ledger_entries WHERE customer_id = ? ORDER BY occurred_at ASC`;
+  const params = businessId ? [customerId, businessId] : [customerId];
+
+  const rows = await db.getAllAsync<any>(query, params);
 
   return rows.map((r) => ({
     id: r.id,
@@ -689,8 +698,8 @@ export async function saveLocalLedgerEntry(
       entry.reversalOfId ?? null,
       entry.reversalReason ?? null,
       entry.createdByUserId ?? null,
-      entry.createdAt,
-      entry.updatedAt,
+      entry.createdAt || new Date().toISOString(),
+      entry.updatedAt || new Date().toISOString(),
     ]
   );
 
@@ -1349,13 +1358,16 @@ export async function saveLocalInvoice(invoice: Invoice, postToLedger = true): P
       const movId = generateUUID();
       const now = new Date().toISOString();
       await db.runAsync(
-        `INSERT INTO stock_movements (id, business_id, item_id, movement_type, quantity_change, reason, reference_id, occurred_at, created_by_user_id, created_at)
-         VALUES (?, ?, ?, 'INVOICE_SALE', ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO stock_movements (id, business_id, item_id, movement_type, quantity_change, quantity, unit, rate_minor, reason, reference_id, occurred_at, created_by_user_id, created_at)
+         VALUES (?, ?, ?, 'INVOICE_SALE', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           movId,
           invoice.businessId,
           item.itemId,
           -Math.abs(item.quantity),
+          Math.abs(item.quantity),
+          item.unit ?? null,
+          item.unitPriceMinor,
           `Invoice ${invoice.invoiceNumber}`,
           invoice.id,
           invoice.invoiceDate,
@@ -1456,7 +1468,7 @@ export async function getLocalDashboardMetrics(
 
   // Low stock items count
   const lowStockRows = await db.getAllAsync<any>(
-    `SELECT COUNT(*) as count FROM inventory_items WHERE business_id = ? AND current_stock <= low_stock_threshold AND is_archived = 0`,
+    `SELECT COUNT(*) as count FROM inventory_items WHERE business_id = ? AND COALESCE(kind, 'PRODUCT') = 'PRODUCT' AND low_stock_threshold IS NOT NULL AND current_stock <= low_stock_threshold AND is_archived = 0`,
     [businessId]
   );
   const lowStockCount = lowStockRows[0]?.count ?? 0;
@@ -3080,4 +3092,121 @@ export async function convertSupplierToCustomer(
   });
 
   return resultingCustomerId;
+}
+
+export interface LocalBusinessBook {
+  id: string;
+  name: string;
+  ownerName: string;
+  phone: string;
+  currency: string;
+  defaultLanguage: string;
+  customerCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getLocalBusinessBooks(
+  dbOrNull?: SQLite.SQLiteDatabase
+): Promise<LocalBusinessBook[]> {
+  const db = dbOrNull || (await getLocalDb());
+  const rows = await db.getAllAsync<{
+    id: string;
+    name: string;
+    owner_name: string;
+    phone: string;
+    currency: string;
+    default_language: string;
+    customer_count: number;
+    created_at: string;
+    updated_at: string;
+  }>(`
+    SELECT b.id, b.name, b.owner_name, b.phone, b.currency, b.default_language,
+      b.created_at, b.updated_at,
+      (SELECT COUNT(*) FROM customers c WHERE c.business_id = b.id AND c.is_archived = 0) as customer_count
+    FROM businesses b
+    ORDER BY b.created_at ASC
+  `);
+
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    ownerName: r.owner_name,
+    phone: r.phone,
+    currency: r.currency || 'INR',
+    defaultLanguage: r.default_language || 'en',
+    customerCount: Number(r.customer_count || 0),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }));
+}
+
+export async function saveLocalBusinessBook(
+  biz: {
+    id: string;
+    name: string;
+    ownerName?: string;
+    phone?: string;
+    currency?: string;
+    defaultLanguage?: string;
+    createdAt?: string;
+    updatedAt?: string;
+  },
+  dbOrNull?: SQLite.SQLiteDatabase
+): Promise<void> {
+  const db = dbOrNull || (await getLocalDb());
+  const now = new Date().toISOString();
+  await db.runAsync(
+    `INSERT INTO businesses (id, name, owner_name, phone, currency, default_language, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       name = excluded.name,
+       owner_name = excluded.owner_name,
+       phone = excluded.phone,
+       currency = excluded.currency,
+       default_language = excluded.default_language,
+       updated_at = excluded.updated_at
+     WHERE businesses.profile_dirty IS NULL OR businesses.profile_dirty = 0`,
+    [
+      biz.id,
+      biz.name,
+      biz.ownerName || 'Business Owner',
+      biz.phone || '',
+      biz.currency || 'INR',
+      biz.defaultLanguage || 'en',
+      biz.createdAt || now,
+      biz.updatedAt || now,
+    ]
+  );
+  // Copy any cloud profile fields present on the payload (skipped while local edits are pending)
+  await applyRemoteBusinessProfile(biz as Record<string, unknown>, db);
+}
+
+export async function createLocalBusinessBook(
+  params: {
+    name: string;
+    ownerName?: string;
+    phone?: string;
+    currency?: string;
+    defaultLanguage?: string;
+    id?: string;
+  },
+  dbOrNull?: SQLite.SQLiteDatabase
+): Promise<LocalBusinessBook> {
+  const db = dbOrNull || (await getLocalDb());
+  const id = params.id || generateUUID();
+  const now = new Date().toISOString();
+  const biz = {
+    id,
+    name: params.name.trim(),
+    ownerName: params.ownerName || 'Business Owner',
+    phone: params.phone || '',
+    currency: params.currency || 'INR',
+    defaultLanguage: params.defaultLanguage || 'en',
+    customerCount: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await saveLocalBusinessBook(biz, db);
+  return biz;
 }

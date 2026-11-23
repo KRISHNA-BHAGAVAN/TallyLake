@@ -1,7 +1,7 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { LayoutDashboard, Users, Receipt, Menu } from 'lucide-react-native';
+import { LayoutDashboard, Users, Receipt, Menu, Package } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, typography } from '../../theme/tokens';
 
@@ -65,6 +65,14 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="items/index"
+        options={{
+          title: t('tabs.items', 'Items'),
+          tabBarLabel: t('tabs.items', 'Items'),
+          tabBarIcon: ({ color }) => <Package size={22} color={color} strokeWidth={2} />,
+        }}
+      />
+      <Tabs.Screen
         name="more/index"
         options={{
           title: t('more.title'),
@@ -110,8 +118,39 @@ export default function TabsLayout() {
         name="invoices/[id]"
         options={{ href: null, tabBarStyle: { display: 'none' } }}
       />
+      <Tabs.Screen name="items/create" options={{ href: null, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="items/[id]" options={{ href: null, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen
-        name="more/inventory"
+        name="items/[id]/edit"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="items/[id]/profit"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="items/reports"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen name="items/report" options={{ href: null, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen
+        name="more/book-profile"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="more/book-address"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="more/book-category"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="more/book-type"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
+      />
+      <Tabs.Screen
+        name="more/book-bank"
         options={{ href: null, tabBarStyle: { display: 'none' } }}
       />
       <Tabs.Screen name="more/faq" options={{ href: null, tabBarStyle: { display: 'none' } }} />

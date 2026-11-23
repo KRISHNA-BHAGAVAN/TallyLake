@@ -11,6 +11,7 @@ import {
   Package,
   BookOpen,
   Receipt,
+  ChevronDown,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/auth-context';
@@ -19,6 +20,7 @@ import { SyncBadge } from '../../components/SyncBadge';
 import { Card } from '../../components/Card';
 import { colors, radii, spacing, typography } from '../../theme/tokens';
 import { formatINR } from '@tally-lake/core';
+import { BusinessBookModal } from '../../components/BusinessBookModal';
 
 export default function DashboardScreen() {
   const { t } = useTranslation();
@@ -26,7 +28,7 @@ export default function DashboardScreen() {
   const { business } = useAuth();
   const insets = useSafeAreaInsets();
 
-  const businessId = business?.id || '00000000-0000-0000-0000-000000000001';
+  const businessId = business?.id ?? '';
 
   const [metrics, setMetrics] = useState<any>({
     totalCustomers: 0,
@@ -37,6 +39,7 @@ export default function DashboardScreen() {
     recentTransactions: [],
   });
   const [refreshing, setRefreshing] = useState(false);
+  const [businessModalVisible, setBusinessModalVisible] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -63,8 +66,18 @@ export default function DashboardScreen() {
     <View style={styles.container}>
       {/* Top Header */}
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + 10 }]}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.businessName}>{business?.name || t('common.appName')}</Text>
+        <TouchableOpacity
+          style={styles.headerLeft}
+          activeOpacity={0.7}
+          onPress={() => setBusinessModalVisible(true)}
+          testID="dashboard-business-switcher-trigger"
+        >
+          <View style={styles.businessTitleRow}>
+            <Text style={styles.businessName} numberOfLines={1}>
+              {business?.name || t('common.appName')}
+            </Text>
+            <ChevronDown size={18} color={colors.textPrimary} style={styles.headerChevron} />
+          </View>
           <View style={styles.bookPill}>
             <BookOpen
               size={11}
@@ -72,9 +85,9 @@ export default function DashboardScreen() {
               strokeWidth={2.2}
               style={styles.bookIcon}
             />
-            <Text style={styles.bookText}>Primary Khata</Text>
+            <Text style={styles.bookText}>Switch Business Book</Text>
           </View>
-        </View>
+        </TouchableOpacity>
         <SyncBadge />
       </View>
 
@@ -221,6 +234,12 @@ export default function DashboardScreen() {
           })
         )}
       </ScrollView>
+
+      {/* Business Book Switcher Bottom Sheet */}
+      <BusinessBookModal
+        visible={businessModalVisible}
+        onClose={() => setBusinessModalVisible(false)}
+      />
     </View>
   );
 }
@@ -242,6 +261,14 @@ const styles = StyleSheet.create({
   },
   headerLeft: {
     gap: 4,
+  },
+  businessTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  headerChevron: {
+    marginTop: 2,
   },
   businessName: {
     fontSize: 22,
