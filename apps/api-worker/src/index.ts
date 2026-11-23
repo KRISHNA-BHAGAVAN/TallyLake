@@ -27,6 +27,7 @@ app.use('*', async (c, next) => {
   c.set('db', db);
   c.set('repos', repos);
   c.set('storage', storage);
+  c.set('storageAvailable', Boolean(c.env.ATTACHMENTS_BUCKET));
   await next();
 });
 

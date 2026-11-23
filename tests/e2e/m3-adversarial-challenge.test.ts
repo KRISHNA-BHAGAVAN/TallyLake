@@ -20,7 +20,7 @@ describe('Milestone M3 Adversarial Challenge: Safe Area Insets, Android Edge-to-
     'apps/mobile/src/app/(tabs)/invoices/create.tsx',
     'apps/mobile/src/app/(tabs)/invoices/[id].tsx',
     'apps/mobile/src/app/(tabs)/more/index.tsx',
-    'apps/mobile/src/app/(tabs)/more/inventory.tsx',
+    'apps/mobile/src/app/(tabs)/items/[id].tsx',
     'apps/mobile/src/app/(tabs)/more/faq.tsx',
   ];
 

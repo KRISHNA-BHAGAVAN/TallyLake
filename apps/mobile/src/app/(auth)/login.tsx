@@ -1,245 +1,142 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import { useTranslation } from 'react-i18next';
-import { useAuth } from '../../auth/auth-context';
-import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
-import { colors, radii, spacing, typography } from '../../theme/tokens';
+import React, { useRef, useState } from 'react';
+import { View, Platform, StyleSheet, TextInput } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Lock } from 'lucide-react-native';
+import { useAuth } from '../../auth/auth-context';
+import { AuthApiError, authApi, errorMessage } from '../../auth/auth-api';
+import { useAuthChannel } from '../../auth/use-auth-config';
+import { deviceLabel, validateIdentifier } from '../../auth/auth-validation';
+import { generateUUID } from '../../utils/uuid';
+import { Button } from '../../components/Button';
+import { AuthScreenLayout, AUTH_BRAND } from '../../components/auth/AuthScreenLayout';
+import { AuthField } from '../../components/auth/AuthField';
+import { IdentifierField } from '../../components/auth/IdentifierField';
+import { FormMessage } from '../../components/auth/FormMessage';
+import { TextLink } from '../../components/auth/TextLink';
+import { fontFamilies, radii, spacing } from '../../theme/tokens';
+import type { AuthErrorCode } from '@tally-lake/contracts';
 
 export default function LoginScreen() {
-  const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const safePadding = {
+    paddingTop: Math.max(insets.top, spacing.xl),
+    paddingBottom: Math.max(insets.bottom, spacing.xl),
+  };
+  const params = useLocalSearchParams<{ identifier?: string; reset?: string }>();
   const { login, deviceId } = useAuth();
+  const { channel } = useAuthChannel();
 
-  const [phone, setPhone] = useState('');
-  const [invitationCode, setInvitationCode] = useState('');
-  const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'PHONE' | 'OTP'>('PHONE');
+  const [identifier, setIdentifier] = useState(params.identifier ?? '');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<AuthErrorCode | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    params.reset === '1' ? 'Password updated. Sign in with your new password.' : null
+  );
+  const passwordRef = useRef<TextInput>(null);
 
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8787';
+  const setFailure = (message: string | null, code: AuthErrorCode | null = null) => {
+    setError(message);
+    setErrorCode(code);
+    if (message) setNotice(null);
+  };
 
-  const handleRequestOtp = async () => {
-    if (phone.length < 10) {
-      Alert.alert(t('common.error'), 'Please enter a valid 10-digit mobile number.');
-      return;
-    }
+  const goForgot = () =>
+    router.push({ pathname: '/(auth)/forgot-password', params: { identifier: identifier.trim() } });
+  const goSignup = () =>
+    router.push({ pathname: '/(auth)/signup', params: { identifier: identifier.trim() } });
+
+  const handleLogin = async () => {
+    const checked = validateIdentifier(channel, identifier);
+    if (checked.error !== null) return setFailure(checked.error, 'INVALID_IDENTIFIER');
+    if (!password) return setFailure('Enter your password', 'INVALID_CREDENTIALS');
 
     setLoading(true);
+    setFailure(null);
     try {
-      const res = await fetch(`${apiUrl}/api/auth/request-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone,
-          invitationCode: invitationCode.trim() || undefined,
-        }),
-      });
-
-      const data = (await res.json()) as any;
-      if (!res.ok) {
-        Alert.alert(t('common.error'), data.error || 'Failed to send OTP.');
-        return;
-      }
-
-      setStep('OTP');
-      Alert.alert(t('common.success'), t('auth.otpSentMessage'));
-    } catch (err: unknown) {
-      Alert.alert(
-        t('common.error'),
-        'Unable to connect to server. Check your connection or API URL.'
+      const session = await authApi.login(
+        checked.value,
+        password,
+        deviceId || generateUUID(),
+        deviceLabel(Platform.OS)
       );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    if (otp.length !== 6) {
-      Alert.alert(t('common.error'), 'Please enter the 6-digit verification code.');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await fetch(`${apiUrl}/api/auth/verify-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone,
-          otp,
-          deviceId,
-          deviceName: `${Platform.OS} Phone`,
-        }),
-      });
-
-      const data = (await res.json()) as any;
-      if (!res.ok) {
-        Alert.alert(t('common.error'), data.error || 'Verification failed.');
-        return;
-      }
-
-      await login(data.token, data.user, data.business);
+      await login(session.token, session.user, session.business, session.businesses);
       router.replace('/(tabs)');
-    } catch (err: unknown) {
-      Alert.alert(t('common.error'), 'Verification request failed.');
+    } catch (err) {
+      setFailure(errorMessage(err), err instanceof AuthApiError ? (err.code ?? null) : null);
+      if (err instanceof AuthApiError && err.code === 'INVALID_CREDENTIALS') setPassword('');
     } finally {
       setLoading(false);
     }
   };
+
+  const errorAction =
+    errorCode === 'ACCOUNT_NOT_FOUND' ? (
+      <TextLink label="Create an account" onPress={goSignup} />
+    ) : errorCode === 'PASSWORD_NOT_SET' || errorCode === 'ACCOUNT_LOCKED' ? (
+      <TextLink label="Reset password" onPress={goForgot} />
+    ) : null;
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <AuthScreenLayout
+      safePadding={safePadding}
+      title="Welcome back"
+      subtitle={`Sign in with your ${channel === 'EMAIL' ? 'email address' : 'mobile number'} and password.`}
+      footer={<TextLink prefix="New to Tally Lake?" label="Create account" onPress={goSignup} />}
     >
-      <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          {
-            paddingTop: Math.max(insets.top, spacing.xl),
-            paddingBottom: Math.max(insets.bottom, spacing.xl),
-          },
-        ]}
-      >
-        <View style={styles.header}>
-          <Text style={styles.brandTitle}>{t('common.appName')}</Text>
-          <Text style={styles.subtitle}>{t('auth.subtitle')}</Text>
-        </View>
-
-        <Card style={styles.card}>
-          {step === 'PHONE' ? (
-            <>
-              <Text style={styles.label}>{t('auth.phoneLabel')}</Text>
-              <TextInput
-                style={styles.input}
-                placeholder={t('auth.phonePlaceholder')}
-                placeholderTextColor={colors.textSecondary}
-                keyboardType="phone-pad"
-                value={phone}
-                onChangeText={setPhone}
-                maxLength={15}
-              />
-
-              <Text style={styles.label}>{t('auth.inviteCodeLabel')}</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. A1B2C3D4"
-                placeholderTextColor={colors.textSecondary}
-                autoCapitalize="characters"
-                value={invitationCode}
-                onChangeText={setInvitationCode}
-              />
-
-              <Button
-                title={t('auth.sendOtp')}
-                onPress={handleRequestOtp}
-                loading={loading}
-                style={styles.btn}
-              />
-            </>
-          ) : (
-            <>
-              <Text style={styles.label}>{t('auth.enterOtp')}</Text>
-              <TextInput
-                style={[styles.input, styles.otpInput]}
-                placeholder="••••••"
-                placeholderTextColor={colors.textSecondary}
-                keyboardType="number-pad"
-                value={otp}
-                onChangeText={setOtp}
-                maxLength={6}
-                autoFocus
-              />
-
-              <Button
-                title={t('auth.verifyAndLogin')}
-                onPress={handleVerifyOtp}
-                loading={loading}
-                style={styles.btn}
-              />
-
-              <Button
-                title={t('common.back')}
-                variant="outline"
-                onPress={() => setStep('PHONE')}
-                style={styles.backBtn}
-              />
-            </>
-          )}
-        </Card>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <FormMessage message={notice} tone="success" />
+      <FormMessage
+        message={errorCode === 'INVALID_IDENTIFIER' ? null : error}
+        action={errorAction}
+      />
+      <IdentifierField
+        channel={channel}
+        value={identifier}
+        onChangeText={(v) => {
+          setIdentifier(v);
+          if (error) setFailure(null);
+        }}
+        error={errorCode === 'INVALID_IDENTIFIER' ? error : null}
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        autoFocus={!params.identifier}
+      />
+      <AuthField
+        ref={passwordRef}
+        label="Password"
+        icon={Lock}
+        password
+        value={password}
+        onChangeText={(v) => {
+          setPassword(v);
+          if (error && errorCode !== 'INVALID_IDENTIFIER') setFailure(null);
+        }}
+        placeholder="Enter your password"
+        textContentType="password"
+        autoComplete="password"
+        returnKeyType="go"
+        onSubmitEditing={handleLogin}
+        autoFocus={!!params.identifier}
+      />
+      <View style={styles.forgotRow}>
+        <TextLink label="Forgot password?" onPress={goForgot} disabled={loading} />
+      </View>
+      <Button
+        title="Sign In"
+        onPress={handleLogin}
+        loading={loading}
+        style={styles.btn}
+        textStyle={styles.btnText}
+      />
+    </AuthScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bgSecondary,
-  },
-  scroll: {
-    padding: spacing.xl,
-    justifyContent: 'center',
-    flexGrow: 1,
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: spacing.xxl,
-  },
-  brandTitle: {
-    ...typography.headingLarge,
-    fontSize: 32,
-    color: colors.brandPrimary,
-    fontWeight: '800',
-  },
-  subtitle: {
-    ...typography.bodyMedium,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: spacing.xs,
-  },
-  card: {
-    backgroundColor: colors.bgPrimary,
-  },
-  label: {
-    ...typography.bodySmall,
-    fontWeight: '600',
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
-  },
-  input: {
-    backgroundColor: colors.bgSecondary,
-    borderColor: colors.borderSubtle,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    color: colors.textPrimary,
-    fontSize: 16,
-    marginBottom: spacing.lg,
-  },
-  otpInput: {
-    textAlign: 'center',
-    fontSize: 24,
-    letterSpacing: 8,
-    fontWeight: '700',
-  },
-  btn: {
-    marginTop: spacing.sm,
-  },
-  backBtn: {
-    marginTop: spacing.md,
-  },
+  forgotRow: { alignItems: 'flex-end', marginTop: -spacing.xs, marginBottom: spacing.md },
+  btn: { backgroundColor: AUTH_BRAND, borderRadius: radii.md },
+  btnText: { fontFamily: fontFamilies.bold },
 });

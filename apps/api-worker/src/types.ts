@@ -2,6 +2,7 @@ import { AuthSessionPayload } from '@tally-lake/contracts';
 import {
   TallyLakeDb,
   IUserRepository,
+  IOtpRepository,
   IBusinessRepository,
   ICustomerRepository,
   ILedgerRepository,
@@ -24,10 +25,15 @@ export interface Env {
   META_WHATSAPP_PHONE_NUMBER_ID?: string;
   META_WHATSAPP_ACCESS_TOKEN?: string;
   META_WHATSAPP_API_VERSION?: string;
+  AUTH_OTP_CHANNEL?: string;
+  BREVO_API_KEY?: string;
+  BREVO_SENDER_EMAIL?: string;
+  BREVO_SENDER_NAME?: string;
 }
 
 export interface Repositories {
   users: IUserRepository;
+  otps: IOtpRepository;
   businesses: IBusinessRepository;
   customers: ICustomerRepository;
   ledger: ILedgerRepository;
@@ -42,5 +48,7 @@ export type HonoVariables = {
   db: TallyLakeDb;
   repos: Repositories;
   storage: FileStorage;
+  /** False when no R2 bucket is bound (uploads would not persist). */
+  storageAvailable?: boolean;
   auth?: AuthSessionPayload;
 };

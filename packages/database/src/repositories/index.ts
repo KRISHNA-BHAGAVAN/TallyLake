@@ -7,3 +7,4 @@ export * from './invoice.repository';
 export * from './inventory.repository';
 export * from './sync.repository';
 export * from './attachment.repository';
+export * from './otp.repository';

@@ -78,3 +78,13 @@ import './m12-adversarial-challenger-2.test';
 
 // Hardware Telephony, Real Multi-SIM Detection & Direct SMS
 import './telephony-sim-sms.test';
+
+// Milestone: Public Signup, Verify-OTP & Multi-Business Books Isolation
+import './auth-and-multi-business.test';
+import './auth-password-otp.test';
+import './auth-routes-integration.test';
+import './book-profile.test';
+import './party-onboarding-validation.test';
+import './inventory-core.test';
+import './inventory-app.test';
+import './inventory-api.test';

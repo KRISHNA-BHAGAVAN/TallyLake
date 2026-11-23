@@ -638,7 +638,7 @@ describe('Tier 5 Adversarial Coverage Hardening: UI Screens, Components, Service
       'apps/mobile/src/app/(tabs)/more/cashbook.tsx',
       'apps/mobile/src/app/(tabs)/more/expenses.tsx',
       'apps/mobile/src/app/(tabs)/more/reports.tsx',
-      'apps/mobile/src/app/(tabs)/more/inventory.tsx',
+      'apps/mobile/src/app/(tabs)/items/[id].tsx',
       'apps/mobile/src/app/(tabs)/more/faq.tsx',
       'apps/mobile/src/app/(tabs)/_layout.tsx',
       'apps/mobile/src/app/_layout.tsx',

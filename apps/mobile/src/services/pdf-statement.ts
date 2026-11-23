@@ -740,7 +740,11 @@ export function buildStatementHtml(params: GenerateStatementParams): string {
  * Generates statement PDF file using expo-print or mock/headless fallback.
  */
 export async function generatePartyStatementPdf(params: GenerateStatementParams): Promise<string> {
-  const html = buildStatementHtml(params);
+  return renderHtmlToPdf(buildStatementHtml(params));
+}
+
+/** Renders any HTML document to a PDF file (expo-print), with the same test mocks. */
+export async function renderHtmlToPdf(html: string): Promise<string> {
 
   if (_mockPdfGenerator) {
     const res = await _mockPdfGenerator({ html });

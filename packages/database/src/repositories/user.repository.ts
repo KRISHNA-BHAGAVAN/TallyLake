@@ -1,13 +1,40 @@
-import { eq, and } from 'drizzle-orm';
+import { eq, and, or, sql } from 'drizzle-orm';
 import { TallyLakeDb } from '../client';
 import { users, businessMembers, devices, invitations } from '../schema/auth';
+import { businesses } from '../schema/business';
+
+export type UserRow = typeof users.$inferSelect;
+
+/** A user row read together with the database clock (`now()`). */
+export interface FreshUser {
+  user: UserRow;
+  dbNow: Date;
+}
+
+export interface FailedLoginResult {
+  failedLoginAttempts: number;
+  lockedUntil: Date | null;
+  dbNow: Date;
+}
 
 export interface IUserRepository {
-  findByPhone(phone: string): Promise<typeof users.$inferSelect | null>;
-  findById(id: string): Promise<typeof users.$inferSelect | null>;
-  create(data: typeof users.$inferInsert): Promise<typeof users.$inferSelect>;
-  updateOtp(userId: string, otpHash: string, expiresAt: Date): Promise<void>;
-  verifyUser(userId: string): Promise<void>;
+  /**
+   * Finds a user by email or phone. Selects `now()` so Hyperdrive never serves
+   * this from its query cache (auth reads must always be fresh).
+   */
+  findByIdentifier(identifier: string): Promise<FreshUser | null>;
+  findById(id: string): Promise<UserRow | null>;
+  createUser(data: typeof users.$inferInsert): Promise<UserRow>;
+  updateUser(id: string, patch: Partial<typeof users.$inferInsert>): Promise<UserRow>;
+  /** Sets a new password hash and clears any login lockout. */
+  setPassword(userId: string, passwordHash: string): Promise<void>;
+  /** Increments failed attempts; locks the account for lockSeconds once maxAttempts is reached. */
+  recordFailedLogin(
+    userId: string,
+    maxAttempts: number,
+    lockSeconds: number
+  ): Promise<FailedLoginResult>;
+  resetFailedLogins(userId: string): Promise<void>;
   findInvitation(code: string): Promise<typeof invitations.$inferSelect | null>;
   consumeInvitation(id: string): Promise<void>;
   createInvitation(data: typeof invitations.$inferInsert): Promise<typeof invitations.$inferSelect>;
@@ -18,17 +45,26 @@ export interface IUserRepository {
   addMember(
     data: typeof businessMembers.$inferInsert
   ): Promise<typeof businessMembers.$inferSelect>;
+  findBusinessesByUserId(
+    userId: string
+  ): Promise<(typeof businesses.$inferSelect & { role: string })[]>;
   registerDevice(data: typeof devices.$inferInsert): Promise<typeof devices.$inferSelect>;
   findDevice(deviceId: string): Promise<typeof devices.$inferSelect | null>;
   touchDevice(deviceId: string): Promise<void>;
   revokeDevice(deviceId: string): Promise<void>;
 }
 
+const dbNowSql = sql<Date>`now()`.mapWith((v: unknown) => new Date(v as string | Date));
+
 export class DrizzleUserRepository implements IUserRepository {
   constructor(private db: TallyLakeDb) {}
 
-  async findByPhone(phone: string) {
-    const result = await this.db.select().from(users).where(eq(users.phone, phone)).limit(1);
+  async findByIdentifier(identifier: string) {
+    const result = await this.db
+      .select({ user: users, dbNow: dbNowSql })
+      .from(users)
+      .where(or(eq(users.email, identifier), eq(users.phone, identifier)))
+      .limit(1);
     return result[0] ?? null;
   }
 
@@ -37,33 +73,53 @@ export class DrizzleUserRepository implements IUserRepository {
     return result[0] ?? null;
   }
 
-  async create(data: typeof users.$inferInsert) {
+  async createUser(data: typeof users.$inferInsert) {
     const result = await this.db.insert(users).values(data).returning();
     return result[0]!;
   }
 
-  async updateOtp(userId: string, otpHash: string, expiresAt: Date) {
+  async updateUser(id: string, patch: Partial<typeof users.$inferInsert>) {
+    const result = await this.db
+      .update(users)
+      .set({ ...patch, updatedAt: sql`now()` })
+      .where(eq(users.id, id))
+      .returning();
+    return result[0]!;
+  }
+
+  async setPassword(userId: string, passwordHash: string) {
     await this.db
       .update(users)
       .set({
-        otpHash,
-        otpExpiresAt: expiresAt,
-        otpAttempts: 0,
-        lastOtpSentAt: new Date(),
-        updatedAt: new Date(),
+        passwordHash,
+        isVerified: true,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        updatedAt: sql`now()`,
       })
       .where(eq(users.id, userId));
   }
 
-  async verifyUser(userId: string) {
-    await this.db
+  async recordFailedLogin(userId: string, maxAttempts: number, lockSeconds: number) {
+    const result = await this.db
       .update(users)
       .set({
-        isVerified: true,
-        otpHash: null,
-        otpExpiresAt: null,
-        updatedAt: new Date(),
+        failedLoginAttempts: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${maxAttempts} THEN 0 ELSE ${users.failedLoginAttempts} + 1 END`,
+        lockedUntil: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${maxAttempts} THEN now() + make_interval(secs => ${lockSeconds}) ELSE ${users.lockedUntil} END`,
       })
+      .where(eq(users.id, userId))
+      .returning({
+        failedLoginAttempts: users.failedLoginAttempts,
+        lockedUntil: users.lockedUntil,
+        dbNow: dbNowSql,
+      });
+    return result[0]!;
+  }
+
+  async resetFailedLogins(userId: string) {
+    await this.db
+      .update(users)
+      .set({ failedLoginAttempts: 0, lockedUntil: null })
       .where(eq(users.id, userId));
   }
 
@@ -97,6 +153,18 @@ export class DrizzleUserRepository implements IUserRepository {
   async addMember(data: typeof businessMembers.$inferInsert) {
     const result = await this.db.insert(businessMembers).values(data).returning();
     return result[0]!;
+  }
+
+  async findBusinessesByUserId(userId: string) {
+    const members = await this.db
+      .select({
+        member: businessMembers,
+        business: businesses,
+      })
+      .from(businessMembers)
+      .innerJoin(businesses, eq(businessMembers.businessId, businesses.id))
+      .where(eq(businessMembers.userId, userId));
+    return members.map((m) => ({ ...m.business, role: m.member.role }));
   }
 
   async registerDevice(data: typeof devices.$inferInsert) {

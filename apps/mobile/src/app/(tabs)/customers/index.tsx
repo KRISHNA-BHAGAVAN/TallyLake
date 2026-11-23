@@ -26,6 +26,7 @@ import {
   FileText,
   ChevronRight,
   Check,
+  BookOpen,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../auth/auth-context';
@@ -38,6 +39,7 @@ import {
   calculateSuppliersAggregateSummary,
 } from '@tally-lake/core';
 import { SupplierCard } from '../../../components/SupplierCard';
+import { BusinessBookModal } from '../../../components/BusinessBookModal';
 
 export type PartySortFilterOption = 'RECENT' | 'NAME' | 'HIGHEST_AMOUNT' | 'PENDING_FIRST';
 
@@ -67,6 +69,7 @@ export default function CustomersScreen() {
   const [search, setSearch] = useState('');
   const [sortOption, setSortOption] = useState<PartySortFilterOption>('RECENT');
   const [filterModalVisible, setFilterModalVisible] = useState(false);
+  const [businessModalVisible, setBusinessModalVisible] = useState(false);
   const [expandedParents, setExpandedParents] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
 
@@ -224,11 +227,24 @@ export default function CustomersScreen() {
       {/* Brand Header */}
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + spacing.xs }]}>
         <View style={styles.businessRow}>
-          <Text style={styles.businessTitle} numberOfLines={1}>
-            {business?.name || 'Tally Lake'}
-          </Text>
+          <TouchableOpacity
+            style={styles.businessTrigger}
+            activeOpacity={0.7}
+            onPress={() => setBusinessModalVisible(true)}
+            testID="business-book-switcher-trigger"
+          >
+            <BookOpen size={20} color="#FFFFFF" style={styles.bookIcon} />
+            <Text style={styles.businessTitle} numberOfLines={1}>
+              {business?.name || 'My Business Book'}
+            </Text>
+            <ChevronDown size={18} color="#FFFFFF" style={styles.chevronIcon} />
+          </TouchableOpacity>
+
           <View style={styles.coinBadge}>
-            <Text style={styles.coinBadgeText}>★ PRO</Text>
+            <View style={styles.coinCircle}>
+              <Text style={styles.coinSymbol}>₹</Text>
+            </View>
+            <Text style={styles.coinBadgeText}>10</Text>
           </View>
         </View>
 
@@ -722,6 +738,12 @@ export default function CustomersScreen() {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* Business Book Switcher Bottom Sheet */}
+      <BusinessBookModal
+        visible={businessModalVisible}
+        onClose={() => setBusinessModalVisible(false)}
+      />
     </View>
   );
 }
@@ -742,18 +764,48 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 10,
   },
+  businessTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 10,
+  },
+  bookIcon: {
+    marginRight: 8,
+  },
+  chevronIcon: {
+    marginLeft: 6,
+  },
   businessTitle: {
     fontFamily: 'Segoe UI',
     fontSize: 20,
     fontWeight: '700',
     color: '#FFFFFF',
-    flex: 1,
+    maxWidth: '78%',
   },
   coinBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radii.full,
+  },
+  coinCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#F59E0B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 4,
+  },
+  coinSymbol: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#78350F',
   },
   coinBadgeText: {
     fontFamily: 'Segoe UI',

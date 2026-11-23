@@ -8,3 +8,4 @@ export * from './upi';
 export * from './conversion';
 export * from './calculator';
 export * from './report';
+export * from './inventory';

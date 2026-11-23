@@ -26,12 +26,15 @@ import {
   Receipt,
   BarChart3,
   MessageSquare,
+  BookOpen,
+  UserCog,
 } from 'lucide-react-native';
 import { useAuth } from '../../../auth/auth-context';
 import { triggerSync } from '../../../sync/sync-engine';
 import { SyncBadge } from '../../../components/SyncBadge';
 import { colors, radii, spacing, typography } from '../../../theme/tokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BusinessBookModal } from '../../../components/BusinessBookModal';
 
 export default function MoreScreen() {
   const { t, i18n } = useTranslation();
@@ -42,9 +45,11 @@ export default function MoreScreen() {
 
   const [syncing, setSyncing] = useState(false);
   const [pinModalVisible, setPinModalVisible] = useState(false);
+  const [businessModalVisible, setBusinessModalVisible] = useState(false);
   const [newPin, setNewPin] = useState('');
 
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8787';
+  const apiUrl =
+    process.env.EXPO_PUBLIC_API_URL || 'https://tally-lake-api.krishkarri35.workers.dev';
 
   const handleLanguageSwitch = (lang: 'en' | 'te') => {
     i18n.changeLanguage(lang);
@@ -89,16 +94,33 @@ export default function MoreScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Business Profile Card */}
-        <View style={styles.bizCard}>
+        <TouchableOpacity
+          style={styles.bizCard}
+          activeOpacity={0.7}
+          onPress={() => setBusinessModalVisible(true)}
+        >
           <View style={styles.bizIconContainer}>
-            <Building size={22} color="#0052FF" strokeWidth={2} />
+            <BookOpen size={22} color="#0052FF" strokeWidth={2} />
           </View>
           <View style={styles.bizDetails}>
             <Text style={styles.bizName}>{business?.name || 'Primary Business Book'}</Text>
-            <Text style={styles.bizSub}>Owner: {business?.ownerName || 'Business Owner'}</Text>
+            <Text style={styles.bizSub}>Active Khata • Tap to switch or create books</Text>
             <Text style={styles.bizPhone}>Phone: {user?.phone || 'Offline Account'}</Text>
           </View>
-        </View>
+          <ChevronRight size={20} color="#94A3B8" strokeWidth={2} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.profileLink}
+          activeOpacity={0.7}
+          onPress={() => router.push('/more/book-profile')}
+          testID="open-book-profile"
+        >
+          <UserCog size={18} color="#0052FF" strokeWidth={2} />
+          <Text style={styles.profileLinkText}>Book Profile</Text>
+          <Text style={styles.profileLinkSub}>Address, GSTIN, bank & more</Text>
+          <ChevronRight size={18} color="#94A3B8" strokeWidth={2} />
+        </TouchableOpacity>
 
         {/* Menu Section 1: Business Operations */}
         <View style={styles.menuSection}>
@@ -158,7 +180,7 @@ export default function MoreScreen() {
           <TouchableOpacity
             style={styles.menuItem}
             activeOpacity={0.7}
-            onPress={() => router.push('/more/inventory')}
+            onPress={() => router.push('/items')}
           >
             <View style={styles.menuIconContainer}>
               <Package size={22} color="#334155" strokeWidth={1.75} />
@@ -352,11 +374,36 @@ export default function MoreScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Business Book Switcher Bottom Sheet */}
+      <BusinessBookModal
+        visible={businessModalVisible}
+        onClose={() => setBusinessModalVisible(false)}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  profileLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: -8,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  profileLinkText: {
+    ...typography.bodyMedium,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginLeft: 10,
+  },
+  profileLinkSub: { ...typography.caption, color: '#64748B', marginLeft: 8, flex: 1 },
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',

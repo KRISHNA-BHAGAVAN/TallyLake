@@ -8,6 +8,9 @@
   "vars": {
     "ENVIRONMENT": "production",
     "META_WHATSAPP_API_VERSION": "v21.0",
+    "AUTH_OTP_CHANNEL": "EMAIL",
+    "BREVO_SENDER_EMAIL": "krishkarri35@gmail.com",
+    "BREVO_SENDER_NAME": "TallyLake",
   },
   "hyperdrive": [
     {
@@ -15,13 +18,13 @@
       "id": "411e297c0de147a0bd027993d8788a73",
     },
   ],
-  "r2_buckets": [
-    {
-      "binding": "ATTACHMENTS_BUCKET",
-      "bucket_name": "tallylake-attachments",
-      "preview_bucket_name": "tallylake-attachments-preview",
-    },
-  ],
+  // "r2_buckets": [
+  //   {
+  //     "binding": "ATTACHMENTS_BUCKET",
+  //     "bucket_name": "tallylake-attachments",
+  //     "preview_bucket_name": "tallylake-attachments-preview",
+  //   },
+  // ],
   "observability": {
     "enabled": true,
   },

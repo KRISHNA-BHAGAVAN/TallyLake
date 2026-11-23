@@ -2,6 +2,15 @@ import { Hono } from 'hono';
 import { SyncPushRequestSchema, SyncPullRequestSchema } from '@tally-lake/contracts';
 import { Env, HonoVariables } from '../types';
 import { authMiddleware } from '../middleware/auth';
+import {
+  InventoryError,
+  archiveItem,
+  createItem,
+  recordMovement,
+  toItemDto,
+  toMovementDto,
+  updateItem,
+} from '../services/inventory.service';
 
 export const syncRoutes = new Hono<{ Bindings: Env; Variables: HonoVariables }>();
 
@@ -25,6 +34,7 @@ syncRoutes.post('/push', async (c) => {
   for (const m of mutations) {
     try {
       const payload = m.payload as any;
+      let logged: Record<string, unknown> | null = null;
 
       switch (m.entityType) {
         case 'CUSTOMER': {
@@ -134,38 +144,25 @@ syncRoutes.post('/push', async (c) => {
         }
 
         case 'INVENTORY_ITEM': {
-          const existing = await repos.inventory.findById(m.entityId, auth.businessId);
-          if (!existing) {
-            await repos.inventory.createItem({
-              id: m.entityId,
-              businessId: auth.businessId,
-              name: payload.name,
-              sku: payload.sku,
-              category: payload.category,
-              unit: payload.unit || 'piece',
-              purchasePriceMinor: payload.purchasePriceMinor ?? 0,
-              sellingPriceMinor: payload.sellingPriceMinor ?? 0,
-              openingStock: payload.openingStock ?? 0,
-              currentStock: payload.currentStock ?? payload.openingStock ?? 0,
-              lowStockThreshold: payload.lowStockThreshold ?? 5,
-              isArchived: payload.isArchived ?? false,
-            });
+          // Server snapshot (not the client payload) goes to the change log.
+          let row;
+          if (m.operation === 'INSERT') {
+            row = (await createItem(repos, auth.businessId, payload)).row;
+          } else if (m.operation === 'DELETE') {
+            row = await archiveItem(repos, auth.businessId, m.entityId);
+          } else {
+            row = await updateItem(repos, auth.businessId, m.entityId, payload);
           }
+          logged = toItemDto(row);
           break;
         }
 
         case 'STOCK_MOVEMENT': {
-          await repos.inventory.recordMovement({
+          const row = await recordMovement(repos, auth.businessId, auth.userId, {
+            ...payload,
             id: m.entityId,
-            businessId: auth.businessId,
-            itemId: payload.itemId,
-            movementType: payload.movementType,
-            quantityChange: payload.quantityChange,
-            reason: payload.reason || '',
-            referenceId: payload.referenceId,
-            occurredAt: new Date(payload.occurredAt),
-            createdByUserId: auth.userId,
           });
+          logged = toMovementDto(row);
           break;
         }
       }
@@ -178,14 +175,19 @@ syncRoutes.post('/push', async (c) => {
         entityType: m.entityType,
         entityId: m.entityId,
         operation: m.operation,
-        payload: m.payload,
+        payload: logged ?? m.payload,
       });
 
       processedMutationIds.push(m.id);
     } catch (err: unknown) {
       failedMutations.push({
         id: m.id,
-        error: err instanceof Error ? err.message : 'Unknown sync failure',
+        error:
+          err instanceof InventoryError && err.details
+            ? `${err.message}: ${JSON.stringify(err.details)}`
+            : err instanceof Error
+              ? err.message
+              : 'Unknown sync failure',
       });
     }
   }

@@ -2,6 +2,7 @@ import {
   createDbClient,
   TallyLakeDb,
   DrizzleUserRepository,
+  DrizzleOtpRepository,
   DrizzleBusinessRepository,
   DrizzleCustomerRepository,
   DrizzleLedgerRepository,
@@ -13,23 +14,16 @@ import {
 } from '@tally-lake/database';
 import { Env, Repositories } from './types';
 
-let cachedDb: TallyLakeDb | null = null;
-let cachedConnectionString: string | null = null;
-
 export function getDatabase(env: Env): { db: TallyLakeDb; repos: Repositories } {
   const connectionString =
     env.HYPERDRIVE?.connectionString ||
     env.DATABASE_URL ||
     'postgresql://postgres:postgres@localhost:5432/tallylake';
 
-  if (!cachedDb || cachedConnectionString !== connectionString) {
-    cachedDb = createDbClient({ connectionString });
-    cachedConnectionString = connectionString;
-  }
-
-  const db = cachedDb;
+  const db = createDbClient({ connectionString, maxConnections: 1 });
   const repos: Repositories = {
     users: new DrizzleUserRepository(db),
+    otps: new DrizzleOtpRepository(db),
     businesses: new DrizzleBusinessRepository(db),
     customers: new DrizzleCustomerRepository(db),
     ledger: new DrizzleLedgerRepository(db),

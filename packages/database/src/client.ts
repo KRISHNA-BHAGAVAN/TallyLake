@@ -20,7 +20,9 @@ export function createDbClient(options: DatabaseConnectionOptions | Pool | PoolC
 
   const pool = new Pool({
     connectionString: (options as DatabaseConnectionOptions).connectionString,
-    max: (options as DatabaseConnectionOptions).maxConnections ?? 5,
+    max: (options as DatabaseConnectionOptions).maxConnections ?? 1,
+    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 1000,
     ssl:
       process.env.NODE_ENV === 'production' ||
       (options as DatabaseConnectionOptions).connectionString.includes('sslmode=require')

@@ -187,39 +187,27 @@ describe('Adversarial Challenge M3: Mobile Design System, Safe Area & Semantic C
       );
     });
 
-    it('Inventory Stock Adjustments: Stock In & Stock Out toggles use brandPrimary/brandSoft, NOT red/green', () => {
-      const inventoryPath = resolve(mobileSrcDir, 'app/(tabs)/more/inventory.tsx');
-      const content = readFileSync(inventoryPath, 'utf8');
-
-      // Locate the toggle buttons for STOCK_IN and STOCK_OUT
-      assert.ok(
-        !content.includes(
-          "adjType === 'STOCK_IN' && {\n                    backgroundColor: colors.statusCredit"
-        ),
-        'STOCK_IN toggle must not use statusCredit'
-      );
-      assert.ok(
-        !content.includes(
-          "adjType === 'STOCK_OUT' && {\n                    backgroundColor: colors.statusDebit"
-        ),
-        'STOCK_OUT toggle must not use statusDebit'
-      );
-
-      // Verify brandSoft / brandPrimary used for active state
+    it('Inventory Stock In/Out unit toggle uses brandPrimary, NOT red/green', () => {
+      const sheetPath = resolve(mobileSrcDir, 'components/inventory/StockMovementSheet.tsx');
+      const content = readFileSync(sheetPath, 'utf8');
       assert.match(
         content,
-        /adjType\s*===\s*['"]STOCK_IN['"]\s*&&\s*\{[\s\S]*?backgroundColor:\s*colors\.brandSoft[\s\S]*?borderColor:\s*colors\.brandPrimary[\s\S]*?\}/,
-        'STOCK_IN active pill must use brandSoft & brandPrimary'
+        /segmentActive:\s*\{[\s\S]*?backgroundColor:\s*colors\.brandPrimary[\s\S]*?\}/,
+        'Active unit segment must use brandPrimary'
       );
       assert.match(
         content,
-        /adjType\s*===\s*['"]STOCK_OUT['"]\s*&&\s*\{[\s\S]*?backgroundColor:\s*colors\.brandSoft[\s\S]*?borderColor:\s*colors\.brandPrimary[\s\S]*?\}/,
-        'STOCK_OUT active pill must use brandSoft & brandPrimary'
+        /segment:\s*\{[\s\S]*?borderColor:\s*colors\.brandPrimary[\s\S]*?\}/,
+        'Unit toggle border must use brandPrimary'
+      );
+      assert.ok(
+        !/segment(Active)?:\s*\{[^}]*status(Credit|Debit)/.test(content),
+        'Unit toggle must not use credit/debit colors'
       );
     });
 
     it('Inventory Low Stock Warning: uses statusWarning (amber), NOT red/statusDebit', () => {
-      const inventoryPath = resolve(mobileSrcDir, 'app/(tabs)/more/inventory.tsx');
+      const inventoryPath = resolve(mobileSrcDir, 'components/inventory/ItemCard.tsx');
       const content = readFileSync(inventoryPath, 'utf8');
 
       assert.match(
@@ -405,7 +393,7 @@ describe('Adversarial Challenge M3: Mobile Design System, Safe Area & Semantic C
         'app/(tabs)/invoices/create.tsx',
         'app/(tabs)/invoices/[id].tsx',
         'app/(tabs)/more/index.tsx',
-        'app/(tabs)/more/inventory.tsx',
+        'app/(tabs)/items/[id].tsx',
         'app/(tabs)/more/faq.tsx',
         'app/(auth)/login.tsx',
       ];

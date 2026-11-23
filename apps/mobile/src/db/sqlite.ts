@@ -66,6 +66,17 @@ export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
       value TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS businesses (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      owner_name TEXT NOT NULL DEFAULT 'Business Owner',
+      phone TEXT NOT NULL DEFAULT '',
+      currency TEXT DEFAULT 'INR',
+      default_language TEXT DEFAULT 'en',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS customers (
       id TEXT PRIMARY KEY,
       business_id TEXT NOT NULL,
@@ -341,6 +352,43 @@ export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
   await safeAddColumn(db, 'customers', 'sms_language', "TEXT DEFAULT 'English'");
   await safeAddColumn(db, 'customers', 'sms_enabled', 'INTEGER DEFAULT 1');
 
+  // Book profile (business) fields. profile_dirty = 1 means local edits not yet pushed to the cloud.
+  await safeAddColumn(db, 'businesses', 'address', "TEXT DEFAULT ''");
+  await safeAddColumn(db, 'businesses', 'address_building', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'address_area', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'pincode', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'business_category', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'business_type', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'gstin', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'bank_account_holder', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'bank_account_number', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'bank_ifsc', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'bank_name', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'logo_uri', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'profile_dirty', 'INTEGER DEFAULT 0');
+
+  // Inventory v2: units, tax, photos. photo_status: PENDING_UPLOAD | PENDING_DELETE | SYNCED.
+  // photo_local_key = remote key that photo_uri was downloaded from (null for a fresh local pick).
+  await safeAddColumn(db, 'inventory_items', 'kind', "TEXT DEFAULT 'PRODUCT'");
+  await safeAddColumn(db, 'inventory_items', 'secondary_unit', 'TEXT');
+  await safeAddColumn(db, 'inventory_items', 'conversion_rate', 'REAL');
+  await safeAddColumn(db, 'inventory_items', 'tax_included', 'INTEGER DEFAULT 1');
+  await safeAddColumn(db, 'inventory_items', 'opening_stock_date', 'TEXT');
+  await safeAddColumn(db, 'inventory_items', 'hsn_code', 'TEXT');
+  await safeAddColumn(db, 'inventory_items', 'gst_option', 'TEXT');
+  await safeAddColumn(db, 'inventory_items', 'gst_rate', 'REAL');
+  await safeAddColumn(db, 'inventory_items', 'cess_rate', 'REAL');
+  await safeAddColumn(db, 'inventory_items', 'photo_uri', 'TEXT');
+  await safeAddColumn(db, 'inventory_items', 'photo_key', 'TEXT');
+  await safeAddColumn(db, 'inventory_items', 'photo_local_key', 'TEXT');
+  await safeAddColumn(db, 'inventory_items', 'photo_status', 'TEXT');
+  await safeAddColumn(db, 'stock_movements', 'quantity', 'REAL');
+  await safeAddColumn(db, 'stock_movements', 'unit', 'TEXT');
+  await safeAddColumn(db, 'stock_movements', 'rate_minor', 'INTEGER');
+  await safeAddColumn(db, 'businesses', 'logo_key', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'logo_local_key', 'TEXT');
+  await safeAddColumn(db, 'businesses', 'logo_status', 'TEXT');
+
   // Non-destructive column migrations for suppliers and supplier_ledger_entries:
   await safeAddColumn(db, 'suppliers', 'gstin', 'TEXT');
   await safeAddColumn(db, 'suppliers', 'opening_balance_minor', 'INTEGER DEFAULT 0');
@@ -374,6 +422,8 @@ export async function initDatabase(db: SQLite.SQLiteDatabase): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_sync_outbox_status ON sync_outbox(sync_status);
     CREATE INDEX IF NOT EXISTS idx_attachments_entity ON attachments(entity_id);
     CREATE INDEX IF NOT EXISTS idx_attachments_status ON attachments(status);
+    CREATE INDEX IF NOT EXISTS idx_inventory_items_biz ON inventory_items(business_id, is_archived);
+    CREATE INDEX IF NOT EXISTS idx_stock_movements_item ON stock_movements(item_id, occurred_at);
 
     CREATE INDEX IF NOT EXISTS idx_suppliers_biz ON suppliers(business_id, is_archived);
     CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supp_date ON supplier_ledger_entries(supplier_id, transaction_date);
